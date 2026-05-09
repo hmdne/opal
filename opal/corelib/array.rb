@@ -1512,19 +1512,23 @@ class ::Array < `Array`
       var result = [];
       var i, length, item, tmp;
 
-      // Fast path: all elements are plain Opal strings
+      // Fast path: all elements are strings (primitive or boxed Opal)
       var all_strings = true;
       for (i = 0, length = self.length; i < length; i++) {
-        if (!self[i].$$is_string) { all_strings = false; break; }
+        if (typeof self[i] !== 'string' && !self[i].$$is_string) { all_strings = false; break; }
       }
       if (all_strings) {
+        var sep_s;
         if (sep === nil) {
-          return self.join('');
+          sep_s = '';
+        } else if (typeof sep === 'string') {
+          sep_s = sep;
         } else if (sep.$$is_string) {
-          return self.join(sep.valueOf());
+          sep_s = sep.valueOf();
         } else {
-          return self.join(#{::Opal.coerce_to!(sep, ::String, :to_str).to_s});
+          sep_s = #{::Opal.coerce_to!(sep, ::String, :to_str).to_s};
         }
+        return self.join(sep_s);
       }
 
       for (i = 0, length = self.length; i < length; i++) {

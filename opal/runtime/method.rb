@@ -252,12 +252,13 @@ module ::Opal
 
   def self.wrap_method_body(body)
     %x{
-      var wrapped = function() {
+      var wrapped = function(...args) {
         var block = wrapped.$$p;
 
         wrapped.$$p = null;
 
-        return Opal.send(this, body, arguments, block);
+        if (typeof block === 'function') body.$$p = block;
+        return body.apply(this, args);
       };
 
       // Assign the 'length' value with defineProperty because

@@ -34,18 +34,21 @@ module ::Opal
 
   # Optimized helpers for calls like $truthy((a)['$==='](b)) -> $eqeqeq(a, b)
   %x{
-    function are_both_numbers_or_strings(lhs, rhs) {
-      return (typeof lhs === 'number' && typeof rhs === 'number') ||
-             (typeof lhs === 'string' && typeof rhs === 'string');
+    // Leave objects and mixed types to Ruby, even when comparing an object to itself.
+    function compare_primitives(lhs, rhs, if_equal) {
+      if (typeof lhs === 'string' || typeof lhs === 'number') {
+        if (lhs === rhs) return if_equal;
+        if (typeof lhs === typeof rhs) return !if_equal;
+      }
     }
   }
 
   def self.eqeq(lhs, rhs) =
-    `are_both_numbers_or_strings(lhs,rhs) ? lhs === rhs : $truthy((lhs)['$=='](rhs))`
+    `compare_primitives(lhs, rhs, true) ?? $truthy(lhs['$=='](rhs))`
   def self.eqeqeq(lhs, rhs) =
-    `are_both_numbers_or_strings(lhs,rhs) ? lhs === rhs : $truthy((lhs)['$==='](rhs))`
+    `compare_primitives(lhs, rhs, true) ?? $truthy(lhs['$==='](rhs))`
   def self.neqeq(lhs, rhs) =
-    `are_both_numbers_or_strings(lhs,rhs) ? lhs !== rhs : $truthy((lhs)['$!='](rhs))`
+    `compare_primitives(lhs, rhs, false) ?? $truthy(lhs['$!='](rhs))`
 
   def self.not(arg)
     %x{

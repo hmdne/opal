@@ -27,6 +27,17 @@ describe "Opal truthyness" do
     is_falsey.should be_true
   end
 
+  it "calls overridden comparison methods in conditions even for identical operands" do
+    object = Object.new
+    def object.==(_other) = false
+    def object.===(_other) = nil
+    def object.!=(_other) = true
+
+    (object == object ? true : false).should be_false
+    (object === object ? true : false).should be_false
+    (object != object ? true : false).should be_true
+  end
+
   it "should consider false, nil, null, and undefined as not truthy" do
     called = nil
     [`false`, `nil`, `null`, `undefined`].each do |v|

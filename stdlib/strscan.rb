@@ -300,9 +300,15 @@ class StringScanner
 
   def anchor(pattern)
     %x{
-      var flags = pattern.toString().match(/\/([^\/]+)$/);
-      flags = flags ? flags[1] : undefined;
-      return new RegExp('^(?:' + pattern.source + ')', flags);
+      var anchored = pattern.$$anchored;
+      if (anchored !== undefined) {
+        anchored.lastIndex = 0;
+        return anchored;
+      }
+
+      anchored = new RegExp('^(?:' + pattern.source + ')', pattern.flags);
+      if (Object.isExtensible(pattern)) pattern.$$anchored = anchored;
+      return anchored;
     }
   end
 end

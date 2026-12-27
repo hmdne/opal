@@ -631,7 +631,9 @@ module Opal
       when :ensure
         rescue_sexp, ensure_body = *sexp
         sexp = sexp.updated(nil, [returns(rescue_sexp), ensure_body])
-        sexp.updated(:js_return, [sexp])
+        # A plain try/finally can return directly. A rescue with else uses
+        # a closure to save the else value until after the cleanup.
+        sexp.meta[:has_rescue_else] ? sexp.updated(:js_return, [sexp]) : sexp
       when :begin, :kwbegin
         # Wrapping last expression with s(:js_return, ...)
         *rest, last = *sexp

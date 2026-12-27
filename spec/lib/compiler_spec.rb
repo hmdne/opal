@@ -16,6 +16,19 @@ RSpec.describe Opal::Compiler do
     end
   end
 
+  describe 'ensure in return position' do
+    it 'returns directly from the protected body and discards the cleanup value' do
+      js = compiled('def read(skip); return 0 if skip; 1; ensure; self.busy = false; end')
+      expect(js).to include('return 0', 'return 1', 'finally', "self['$busy='](false)")
+      expect(js).not_to include('$thrower')
+    end
+
+    it 'returns the saved else value when a rescue has an else clause' do
+      js = compiled('def read; work; rescue; 0; else; 1; ensure; cleanup; end')
+      expect(js).to include('return (function()', 'return $rescue_else_result')
+    end
+  end
+
   describe 'requiring' do
     it 'calls #require' do
       expect_compiled("require 'pippo'").to include('self.$require("pippo")')

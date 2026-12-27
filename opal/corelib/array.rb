@@ -432,6 +432,11 @@ class ::Array < `Array`
 
   def [](index, length = undefined)
     %x{
+      if (length === undefined && Number.isInteger(index)) {
+        if (index < 0) index += self.length;
+        return index >= 0 && index < self.length ? self[index] : nil;
+      }
+
       if (index.$$is_range) {
         return $array_slice_range(self, index);
       }

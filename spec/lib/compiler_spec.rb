@@ -111,6 +111,20 @@ RSpec.describe Opal::Compiler do
     expect_compiled('items.each(&block)').to include("$send(self.$items(), 'each', []")
   end
 
+  describe 'guarded calls' do
+    it 'guards the send implementation and looks up the target at the call site' do
+      expect_compiled('obj.send(:price, 2)').to include('$method === $builtins.$send', '$recv.$price', '$method.call(')
+      expect_compiled('obj.__send__(name)').to include('$method === $builtins.$__send__', '$recv[$jsid($arg0)]')
+    end
+
+    it 'keeps normal dispatch for unsupported shapes and when disabled' do
+      js = compiled('a.send; a.send(*args); a.send(:fetch, &block); a.send(:f) { 1 }; using M; a.send(:f)')
+      expect(js).not_to include('$builtins')
+      expect(js).to include('$refined_send(')
+      expect(compiled('a.send(:f)', specialize_calls: false)).to include('self.$a().$send("f")')
+    end
+  end
+
   it 'invokes super directly when forwarding only local arguments and the incoming block' do
     js = compiled('def price(rate, units); super; end')
     expect(js).to include('$with_block($find_super(', "'$price', $yield).call(self, rate, units)")

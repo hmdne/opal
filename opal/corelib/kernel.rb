@@ -863,6 +863,7 @@ module ::Kernel
   alias object_id __id__
   alias public_send __send__
   alias send __send__
+  `Opal.builtins.$send = self.$$prototype.$send`
   alias then yield_self
   alias to_enum enum_for
 end

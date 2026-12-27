@@ -28,6 +28,7 @@ Type "Boolean" means the writer accepts only `true` or `false`.
 | `missing_require_severity` | `:error`, `:warning`, `:ignore` | `:error` | — (builder) | `--missing-require` | Severity when a required file is not found at build time. |
 | `irb_enabled` | Boolean | `false` | `:irb` | `--irb` | Persist local variables across compilations (REPL mode). |
 | `inline_operators_enabled` | Boolean | `true` | `:inline_operators` | `-V` (deprecated, inert) | Inline-operator optimisation. |
+| `specialize_calls_enabled` | Boolean | `true` | `:specialize_calls` | none | Emit [guarded calls](../explanation/compiler.md#guarded-calls) to selected core methods. |
 | `source_map_enabled` | Boolean | `true` | — (builder) | `--no-source-map` | Generate source maps. |
 | `enable_source_location` | Boolean | `false` | `:enable_source_location` | `--enable-source-location` | Embed source location for methods and procs. |
 | `enable_file_source_embed` | Boolean | `false` | `:enable_file_source_embed` | `--enable-file-source-embed` | Embed file source text for runtime access. |
@@ -35,7 +36,7 @@ Type "Boolean" means the writer accepts only `true` or `false`.
 
 ### Compiler options vs. builder options
 
-Eleven options carry a `compiler_option:` name and are forwarded to `Opal::Compiler` by
+Options with a `compiler_option:` name are forwarded to `Opal::Compiler` by
 `Opal::Config.compiler_options`. Three do **not**:
 
 - `missing_require_severity` — consumed by `Opal::Builder` when resolving requires

@@ -139,6 +139,9 @@ module Opal
     # @return [true, false]
     config_option :inline_operators_enabled, true, compiler_option: :inline_operators
 
+    # Emit guarded fast paths for selected core methods.
+    config_option :specialize_calls_enabled, true, compiler_option: :specialize_calls
+
     # Enable source maps support.
     #
     # @return [true, false]

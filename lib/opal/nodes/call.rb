@@ -90,6 +90,8 @@ module Opal
         push_closure(Closure::SEND) if iter_has_break?
         if invoke_using_refinement?
           compile_using_refined_send
+        elsif (rule = specialization)
+          compile_specialization(rule)
         elsif iter&.type == :iter && arglist.children.empty? && !@with_writer_temp
           compile_block_call
         elsif invoke_using_send?

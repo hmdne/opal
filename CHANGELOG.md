@@ -22,6 +22,7 @@ Changes are grouped as follows:
 
 - Optimize `Hash#rehash` for the common case, avoid calling `$slice` when no hash collision is present ([#2571](https://github.com/opal/opal/pull/2571))
 - Keep frozen instance variables as read-only data properties so V8 can share object shapes across instances ([#2789](https://github.com/opal/opal/pull/2789))
+- Specialize calls to `send` and `__send__` when the original core methods are in use. Set `specialize_calls: false` to disable guarded calls ([#2789](https://github.com/opal/opal/pull/2789))
 
 ### Fixed
 

@@ -9,6 +9,33 @@ RSpec.describe Opal::SourceMap::File do
     expect(map.as_json(ignored: :options)).to be_a(Hash)
   end
 
+  it 'maps specialized send lookups and forwarded values to their Ruby expressions' do
+    compiler = Opal::Compiler.new(<<~RUBY, file: 'order.rb')
+      order.send(
+        :price,
+        tax.rate
+      )
+      after_call
+    RUBY
+    options = { file: 'order.rb', source: compiler.compile, map: compiler.source_map }
+
+    expect('.$price').to be_mapped_to_line_and_column(1, 2, **options)
+    expect('if (target)').to be_mapped_to_line_and_column(0, 5, **options)
+    expect('return $method.call').to be_mapped_to_line_and_column(0, 5, **options)
+    expect('$arg1);').to be_mapped_to_line_and_column(2, 5, **options)
+    expect('.$order()').to be_mapped_to_line_and_column(0, 0, **options)
+    expect('.$rate()').to be_mapped_to_line_and_column(2, 5, **options)
+    expect('.$after_call()').to be_mapped_to_line_and_column(4, 0, **options)
+  end
+
+  it 'maps dynamic lookup and the fallback argument to the method name expression' do
+    compiler = Opal::Compiler.new("order.__send__(\n  method_name\n)", file: 'order.rb')
+    options = { file: 'order.rb', source: compiler.compile, map: compiler.source_map }
+
+    expect('[$jsid($arg0)]').to be_mapped_to_line_and_column(1, 2, **options)
+    expect('$arg0);').to be_mapped_to_line_and_column(1, 2, **options)
+  end
+
   it 'correctly map generated code to original positions' do
     fragments = [
       # It doesn't matter too much to keep these fragments updated in terms of generated code,

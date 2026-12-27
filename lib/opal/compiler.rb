@@ -168,6 +168,11 @@ module Opal
     # are operators compiled inline
     compiler_option :inline_operators, default: true, as: :inline_operators?
 
+    # @!method specialize_calls?
+    #   Inline selected calls when they resolve to the original core method.
+    #   @return [Boolean]
+    compiler_option :specialize_calls, default: true, as: :specialize_calls?
+
     compiler_option :eval, default: false, as: :eval?
 
     # @!method enable_source_location?

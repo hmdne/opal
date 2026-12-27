@@ -65,6 +65,10 @@
   // This is a useful reference to global object inside ruby files
   Opal.global = global_object;
 
+  // Keep the original method bodies for guarded calls, even if a class
+  // is reopened before the caller's file is loaded.
+  Opal.builtins = Object.create(null);
+
   // Configure runtime behavior with regards to require and unsupported features
   Opal.config = {
     missing_require_severity: 'error',        // error, warning, ignore

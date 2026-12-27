@@ -48,6 +48,7 @@ class ::BasicObject
       return self.$method_missing.apply(self, [symbol].concat(args));
     }
   end
+  `Opal.builtins.$__send__ = self.$$prototype.$__send__`
 
   def !
     false

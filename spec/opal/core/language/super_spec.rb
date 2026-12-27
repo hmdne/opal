@@ -39,6 +39,41 @@ describe 'super without explicit argument' do
   end
 end
 
+describe 'cached super lookup' do
+  it 'observes new, replaced and removed methods on an intermediate class' do
+    base = Class.new do
+      def value = :base
+    end
+    parent = Class.new(base)
+    child = Class.new(parent) do
+      def value = super
+    end
+
+    item = child.new
+    item.value.should == :base
+    parent.define_method(:value) { :added }
+    item.value.should == :added
+    parent.define_method(:value) { :replaced }
+    item.value.should == :replaced
+    parent.remove_method(:value)
+    item.value.should == :base
+  end
+
+  it 'stops dispatching to an undefined method' do
+    parent = Class.new do
+      def value = :parent
+    end
+    child = Class.new(parent) do
+      def value = super()
+    end
+
+    item = child.new
+    item.value.should == :parent
+    parent.undef_method(:value)
+    -> { item.value }.should raise_error(NoMethodError)
+  end
+end
+
 class ABlockWithSuperSpec
   BLOCK = proc {
     return [self, super()]

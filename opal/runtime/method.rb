@@ -7,6 +7,9 @@ module ::Opal
   # Method creation/deletion
   # ------------------------
 
+  # Invalidate super lookups without flushing constant and ancestor caches.
+  `var method_version = 0`
+
   # Used to define methods on an object. This is a helper method, used by the
   # compiled source to define methods on special case objects when the compiler
   # can not determine the destination object, or the object is a Module
@@ -77,6 +80,7 @@ module ::Opal
         proto = proto.$$define_methods_on;
       }
       $prop(proto, jsid, body);
+      method_version++;
 
       if (mod.$$is_module) {
         if (mod.$$module_function) {
@@ -135,6 +139,7 @@ module ::Opal
       }
 
       delete obj.$$prototype[jsid];
+      method_version++;
 
       Opal.remove_method_from_iclasses(obj, jsid);
 
@@ -159,6 +164,7 @@ module ::Opal
       }
 
       Opal.add_stub_for(obj.$$prototype, jsid);
+      method_version++;
 
       Opal.remove_method_from_iclasses(obj, jsid);
 
@@ -393,61 +399,51 @@ module ::Opal
   # Super call
   # ----------
 
+  %x{
+    function lookup_super(obj, mid, owner) {
+      var ancestors = $get_ancestors(obj), jsid = $jsid(mid), start = 0, i;
+      for (i = 0; i < ancestors.length; i++) {
+        var ancestor = ancestors[i];
+        if (ancestor === owner || ancestor.$$cloned_from.indexOf(owner) !== -1) {
+          start = i + 1;
+          break;
+        }
+      }
+
+      for (i = start; i < ancestors.length; i++) {
+        var proto = ancestors[i].$$prototype;
+        if (proto.hasOwnProperty('$$dummy')) proto = proto.$$define_methods_on;
+        if (proto.hasOwnProperty(jsid)) return proto[jsid];
+      }
+    }
+  }
+
   # Super dispatcher
   def self.find_super(obj, mid, current_func, defcheck, allow_stubs)
     %x{
-      var jsid = $jsid(mid), ancestors, ancestor, super_method, method_owner, current_index = -1, i;
       var klass = obj.$$meta || obj.$$class;
+      var cache = current_func.$$super_cache;
 
-      // Inline single-slot cache keyed by (const_cache_version, klass, jsid).
-      // Avoids re-scanning the ancestors array on repeated super calls for the same method and receiver class.
-      // jsid is included so the same proc used as multiple define_method names resolves correctly.
-      if (current_func.$$super_cache_version === Opal.const_cache_version &&
-          current_func.$$super_klass === klass &&
-          current_func.$$super_jsid === jsid) {
-        super_method = current_func.$$super_cached;
-        if (!defcheck && super_method && super_method.$$stub && obj.$method_missing.$$pristine) {
-          $raise(Opal.NoMethodError, 'super: no superclass method `'+mid+"' for "+obj, mid);
-        }
-        return (super_method && super_method.$$stub && !allow_stubs) ? null : super_method;
+      // Include the name because define_method can reuse a proc. Changes to
+      // the ancestor chain and to the methods on it invalidate independently.
+      if (!cache || cache.ancestors !== Opal.const_cache_version ||
+          cache.methods !== method_version || cache.klass !== klass || cache.mid !== mid) {
+        var body = lookup_super(obj, mid, current_func.$$owner);
+        if (!cache) current_func.$$super_cache = cache = {};
+        cache.ancestors = Opal.const_cache_version;
+        cache.methods = method_version;
+        cache.klass = klass;
+        cache.mid = mid;
+        cache.body = body;
       }
 
-      ancestors = $get_ancestors(obj);
-      method_owner = current_func.$$owner;
-
-      for (i = 0; i < ancestors.length; i++) {
-        ancestor = ancestors[i];
-        if (ancestor === method_owner || ancestor.$$cloned_from.indexOf(method_owner) !== -1) {
-          current_index = i;
-          break;
-        }
-      }
-
-      for (i = current_index + 1; i < ancestors.length; i++) {
-        ancestor = ancestors[i];
-        var proto = ancestor.$$prototype;
-
-        if (proto.hasOwnProperty('$$dummy')) {
-          proto = proto.$$define_methods_on;
-        }
-
-        if (proto.hasOwnProperty(jsid)) {
-          super_method = proto[jsid];
-          break;
-        }
-      }
-
-      current_func.$$super_cache_version = Opal.const_cache_version;
-      current_func.$$super_klass = klass;
-      current_func.$$super_jsid = jsid;
-      current_func.$$super_cached = super_method;
-
+      var super_method = cache.body;
       if (!defcheck && super_method && super_method.$$stub && obj.$method_missing.$$pristine) {
         // method_missing hasn't been explicitly defined
         $raise(Opal.NoMethodError, 'super: no superclass method `'+mid+"' for "+obj, mid);
       }
 
-      return (super_method.$$stub && !allow_stubs) ? null : super_method;
+      return (super_method && super_method.$$stub && !allow_stubs) ? null : super_method;
     }
   end
 

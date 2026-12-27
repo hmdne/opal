@@ -548,6 +548,10 @@ class ::Array < `Array`
         if (extra === undefined) {
           self[index] = value;
         }
+        else if (data.length === 0 && index <= self.length && index + length >= self.length) {
+          // Deleting a suffix needs neither a splice argument list nor a copy of the removed items.
+          self.length = index;
+        }
         else {
           self.splice.apply(self, [index, length].concat(data));
         }

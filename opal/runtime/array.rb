@@ -46,11 +46,11 @@ module ::Opal
     }
   end
 
-  # Used for: a, b = *something (with splat)
+  # A leading splat supplies the new array for [*value] and a, b = *value.
+  # Even a custom to_a may return a shared or frozen array.
   def self.to_a(value)
     %x{
       if (value.$$is_array) {
-        // A splatted array must be copied
         return copyArray(value);
       }
       else if (value['$respond_to?']('to_a', true)) {
@@ -59,7 +59,7 @@ module ::Opal
           return [value];
         }
         else if (ary.$$is_array) {
-          return ary;
+          return copyArray(ary);
         }
         else {
           $raise(Opal.TypeError, "Can't convert " + value.$$class +

@@ -9,6 +9,13 @@ RSpec.describe Opal::Compiler do
     end
   end
 
+  describe 'array splats' do
+    it 'uses the copy from a leading splat directly' do
+      expect_compiled('[*items]').to include('return $to_a(self.$items())')
+      expect_compiled('[*items, 1]').to include('return $to_a(self.$items()).concat([1])')
+    end
+  end
+
   describe 'requiring' do
     it 'calls #require' do
       expect_compiled("require 'pippo'").to include('self.$require("pippo")')

@@ -19,7 +19,7 @@ module Opal
           if splat
             if work.empty?
               if code.empty?
-                code << fragment('[].concat(') << part << fragment(')')
+                code << part
               else
                 code << fragment('.concat(') << part << fragment(')')
               end

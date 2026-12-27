@@ -170,7 +170,17 @@ module Opal
           @arglist = s(:arglist, *implicit_args)
         end
 
-        compile_using_send
+        # Forwarding locals cannot run Ruby code between setting the block
+        # and invoking the method. Give each such super its own call site.
+        if scope.def? && iter.type == :js_tmp && arglist.children.all? { |arg| arg.type == :lvar }
+          helper :with_block
+          push "$with_block(#{super_method_invocation}, '$#{method_id}', ", expr(iter), ').call('
+          compile_receiver
+          push ', ', expr(arglist) unless arglist.children.empty?
+          push ')'
+        else
+          compile_using_send
+        end
       end
 
       def implicit_arglist

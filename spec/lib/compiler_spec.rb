@@ -111,6 +111,18 @@ RSpec.describe Opal::Compiler do
     expect_compiled('items.each(&block)').to include("$send(self.$items(), 'each', []")
   end
 
+  it 'invokes super directly when forwarding only local arguments and the incoming block' do
+    js = compiled('def price(rate, units); super; end')
+    expect(js).to include('$with_block($find_super(', "'$price', $yield).call(self, rate, units)")
+    expect(js).not_to include('$send2(')
+  end
+
+  it 'keeps the super dispatcher for splats, keywords and replacement blocks' do
+    expect_compiled('def price(*args); super; end').to include('$send2(')
+    expect_compiled('def price(rate:); super; end').to include('$send2(')
+    expect_compiled('def price(rate); super { rate }; end').to include('$send2(')
+  end
+
   it "adds method missing stubs" do
     expect_compiled("self.puts 'hello'").to include("Opal.add_stubs('puts')")
   end

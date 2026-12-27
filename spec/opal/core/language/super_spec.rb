@@ -1,4 +1,23 @@
 describe 'super without explicit argument' do
+  it 'forwards updated arguments and the block only for the current call' do
+    parent = Class.new do
+      def price(rate, units)
+        amount = rate * units
+        block_given? ? yield(amount) : amount
+      end
+    end
+    child = Class.new(parent) do
+      def price(rate, units = 2)
+        rate -= 1
+        super
+      end
+    end
+
+    item = child.new
+    item.price(4) { |amount| amount + 1 }.should == 7
+    item.price(3, 5).should == 10
+  end
+
   it 'passes arguments named with js reserved word' do
     parent = Class.new do
       def test_args(*args) = args

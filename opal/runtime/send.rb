@@ -51,8 +51,10 @@ module ::Opal
   def self.with_block(body, jsid, block, blockopts)
     %x{
       if (body == null) body = Opal.stub_for(jsid);
-      $apply_blockopts(block, blockopts);
-      body.$$p = block;
+      if (typeof block === 'function') {
+        $apply_blockopts(block, blockopts);
+        body.$$p = block;
+      }
       return body;
     }
   end

@@ -317,6 +317,9 @@
     $prop(klass, '$$cloned_from', []);
 
     $prop(klass.$$prototype, '$$class', klass);
+    // Keep the common write guard a single prototype lookup. A frozen
+    // instance shadows this default with its own flag.
+    $prop(klass.$$prototype, '$$frozen', false);
 
     // By default if there are no singleton class methods
     // __proto__ is Class.prototype

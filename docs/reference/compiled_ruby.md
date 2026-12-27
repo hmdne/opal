@@ -576,9 +576,10 @@ NOTE: Be aware `Hash#to_n` produces a duplicate copy of the hash.
 
 ### Freezing Objects
 
-Starting with Opal 1.6.0 freezing objects is supported in general but a few differences to Ruby apply.
-Contrary to Ruby, where #freeze is often used to optimize performance, there is no performance benefit when freezing objects in Opal, instead its main use case is to prevent modification of objects.
-There are a few edge cases, where accessing frozen objects in Opal behaves different from Ruby. In those cases a modification attempt will fail silently, with no "FrozenError" exception thrown.
+Opal has supported `Object#freeze` since 1.6.0. Ruby instance variable assignments
+on a frozen object raise `FrozenError`, including assignments to new variables.
+If you write directly to a frozen object's read-only fields from JavaScript,
+the write fails silently in non-strict mode and throws `TypeError` in strict mode.
 
 
 ## Advanced Compilation

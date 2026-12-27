@@ -1,7 +1,7 @@
 # backtick_javascript: true
 # use_strict: true
 # opal_runtime_mode: true
-# helpers: prop, raise, uid, return_val
+# helpers: prop, raise, uid
 
 module ::Opal
   # Support for #freeze
@@ -34,15 +34,11 @@ module ::Opal
     }
   end
 
-  # Freeze props, make setters of instance variables throw FrozenError
+  # Keep instance variables as data properties. Installing a different getter
+  # and setter on every object forces V8 to use dictionary properties.
   def self.freeze_props(obj)
     %x{
-      var own_props = Object.keys(obj), own_props_length = own_props.length, i, prop, desc,
-        dp_template = {
-          get: null,
-          set: function (_val) { Opal.deny_frozen_access(obj); },
-          enumerable: true
-        };
+      var own_props = Object.keys(obj), own_props_length = own_props.length, i, prop, desc;
 
       for (i = 0; i < own_props_length; i++) {
         prop = own_props[i];
@@ -52,18 +48,25 @@ module ::Opal
         desc = Object.getOwnPropertyDescriptor(obj, prop);
 
         if (desc && desc.writable) {
-          dp_template.get = $return_val(desc.value);
-          Object.defineProperty(obj, prop, dp_template);
+          Object.defineProperty(obj, prop, { writable: false });
         }
       }
     }
   end
 
-  # Helper that can be used from methods
-  def self.deny_frozen_access(obj)
+  # Keep the error construction out of the hot assignment path.
+  %x{
+    function raise_frozen_error(obj) {
+      $raise(Opal.FrozenError, "can't modify frozen " + (obj.$class()) + ": " + (obj), new Map([["receiver", obj]]));
+    }
+  }
+
+  # Return the optional RHS so compiled instance variable assignments can
+  # raise FrozenError even when the variable hasn't been set before.
+  def self.deny_frozen_access(obj, value)
     %x{
-      if (obj.$$frozen)
-        $raise(Opal.FrozenError, "can't modify frozen " + (obj.$class()) + ": " + (obj), new Map([["receiver", obj]]));
+      if (obj.$$frozen) raise_frozen_error(obj);
+      return value;
     }
   end
 end

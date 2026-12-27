@@ -9,6 +9,12 @@ RSpec.describe Opal::Compiler do
     end
   end
 
+  describe 'instance variable assignments' do
+    it 'checks for freezing after evaluating the value and keeps a named property store' do
+      expect_compiled('@value = compute').to include('self.value = $deny_frozen_access(self, self.$compute())')
+    end
+  end
+
   describe 'array splats' do
     it 'uses the copy from a leading splat directly' do
       expect_compiled('[*items]').to include('return $to_a(self.$items())')

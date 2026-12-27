@@ -84,9 +84,11 @@ module Opal
       end
 
       def compile
+        # The RHS can freeze self. Check after evaluating it, just before
+        # the store, and keep the property name visible to the JS engine.
+        helper :deny_frozen_access
         name = property(var_name)
-        push "#{scope.self}#{name} = "
-        push expr(value)
+        push "#{scope.self}#{name} = $deny_frozen_access(#{scope.self}, ", expr(value), ')'
 
         wrap '(', ')' if (recv? || expr?) && value
       end

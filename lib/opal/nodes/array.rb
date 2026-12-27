@@ -8,48 +8,37 @@ module Opal
       handle :array
 
       def compile
-        return push('[]') if children.empty?
+        start = 0
+        children.each_with_index do |child, index|
+          next unless child.type == :splat
 
-        code, work = [], []
-
-        children.each do |child|
-          splat = child.type == :splat
-          part  = expr(child)
-
-          if splat
-            if work.empty?
-              if code.empty?
-                code << part
-              else
-                code << fragment('.concat(') << part << fragment(')')
-              end
-            else
-              if code.empty?
-                code << fragment('[') << work << fragment(']')
-              else
-                code << fragment('.concat([') << work << fragment('])')
-              end
-
-              code << fragment('.concat(') << part << fragment(')')
-            end
-            work = []
+          compile_group(start, index) if start < index
+          if index.zero?
+            push expr(child)
           else
-            work << fragment(', ') unless work.empty?
-            work << part
+            # The prefix is always a fresh array, even for [*a, *b].
+            helper :append_splat
+            unshift '$append_splat('
+            push ', ', recv(child.children.first), ')'
           end
+          start = index + 1
         end
+        compile_group(start, children.size) if start.zero? || start < children.size
+      end
 
-        unless work.empty?
-          join = [fragment('['), work, fragment(']')]
+      private
 
-          if code.empty?
-            code = join
-          else
-            code.push([fragment('.concat('), join, fragment(')')])
-          end
+      def compile_group(start, stop)
+        push(start.zero? ? '[' : '.concat([')
+        compile_elements(children[start...stop])
+        push(start.zero? ? ']' : '])')
+      end
+
+      def compile_elements(elements)
+        elements.each_with_index do |element, index|
+          push ', ' unless index.zero?
+          push expr(element)
         end
-
-        push code
       end
     end
   end

@@ -14,6 +14,11 @@ RSpec.describe Opal::Compiler do
       expect_compiled('[*items]').to include('return $to_a(self.$items())')
       expect_compiled('[*items, 1]').to include('return $to_a(self.$items()).concat([1])')
     end
+
+    it 'appends later splats directly to the new array or argument list' do
+      expect_compiled('[1, 2, *items]').to include('return $append_splat([1, 2], self.$items())')
+      expect_compiled('f(*a, *b, 3)').to include('$append_splat($to_a(self.$a()), self.$b()).concat([3])')
+    end
   end
 
   describe 'ensure in return position' do

@@ -18,3 +18,23 @@ describe 'A leading array splat' do
     [*value, *source.clear].should == [1, 2]
   end
 end
+
+describe 'A splat after other elements' do
+  it 'copies the elements before evaluating the next argument' do
+    source = [1, 2]
+    value = Object.new
+    value.define_singleton_method(:to_a) { source }
+    collect = ->(*args) { args }
+
+    collect.call(0, *value, *source.clear, 3).should == [0, 1, 2, 3]
+  end
+
+  it 'appends only to the new array when a splat returns a frozen array' do
+    source = [1, 2].freeze
+    value = Object.new
+    value.define_singleton_method(:to_a) { source }
+
+    [*value, *value, 3, *source].should == [1, 2, 1, 2, 3, 1, 2]
+    source.should == [1, 2]
+  end
+end

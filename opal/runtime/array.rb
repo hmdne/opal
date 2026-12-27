@@ -5,14 +5,17 @@
 
 module ::Opal
   %x{
-    function copyArray(array) {
-      var length = array.length, result = new Array(length), i;
+    function splatArray(value) {
+      if (value.$$is_array) return value;
+      if (!value['$respond_to?']('to_a', true)) return null;
 
-      for (i = 0; i < length; i++) {
-        result[i] = array[i];
+      var ary = value.$to_a();
+      if (ary === nil) return null;
+      if (!ary.$$is_array) {
+        $raise(Opal.TypeError, "Can't convert " + value.$$class +
+          " to Array (" + value.$$class + "#to_a gives " + ary.$$class + ")");
       }
-
-      return result;
+      return ary;
     }
   }
 
@@ -50,25 +53,29 @@ module ::Opal
   # Even a custom to_a may return a shared or frozen array.
   def self.to_a(value)
     %x{
-      if (value.$$is_array) {
-        return copyArray(value);
+      var array = splatArray(value);
+      if (array === null) return [value];
+
+      var length = array.length, result = new Array(length), i;
+      for (i = 0; i < length; i++) {
+        result[i] = array[i];
       }
-      else if (value['$respond_to?']('to_a', true)) {
-        var ary = value.$to_a();
-        if (ary === nil) {
-          return [value];
-        }
-        else if (ary.$$is_array) {
-          return copyArray(ary);
-        }
-        else {
-          $raise(Opal.TypeError, "Can't convert " + value.$$class +
-            " to Array (" + value.$$class + "#to_a gives " + ary.$$class + ")");
+      return result;
+    }
+  end
+
+  # For [a, *b], copy b into the fresh prefix before evaluating later elements.
+  def self.append_splat(result, value)
+    %x{
+      var array = splatArray(value);
+      if (array === null) {
+        result.push(value);
+      } else {
+        for (var i = 0, length = array.length; i < length; i++) {
+          result.push(array[i]);
         }
       }
-      else {
-        return [value];
-      }
+      return result;
     }
   end
 end

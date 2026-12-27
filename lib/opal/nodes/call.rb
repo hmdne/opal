@@ -66,21 +66,8 @@ module Opal
         iter.meta[:has_break]
       end
 
-      # Opal has a runtime helper 'Opal.send_method_name' that assigns
-      # provided block to a '$$p' property of the method body
-      # and invokes a method using 'apply'.
-      #
-      # We have to compile a method call using this 'Opal.send_method_name' when a method:
-      # 1. takes a splat
-      # 2. takes a block
-      #
-      # Arguments that contain splat must be handled in a different way.
-      # @see #compile_arguments
-      #
-      # When a method takes a block we have to calculate all arguments
-      # **before** assigning '$$p' property (that stores a passed block)
-      # to a method body. This is some kind of protection from method calls
-      # like 'a(a {}) { 1 }'.
+      # Evaluate arguments and explicit block passes before Opal.send sets
+      # body.$$p, since a nested call like a(a {}) { 1 } uses the same slot.
       def invoke_using_send?
         iter || splat? || call_is_writer_that_needs_handling?
       end
@@ -103,6 +90,8 @@ module Opal
         push_closure(Closure::SEND) if iter_has_break?
         if invoke_using_refinement?
           compile_using_refined_send
+        elsif iter&.type == :iter && arglist.children.empty? && !@with_writer_temp
+          compile_block_call
         elsif invoke_using_send?
           compile_using_send
         else
@@ -112,6 +101,18 @@ module Opal
 
         if auto_await?
           push ')'
+        end
+      end
+
+      # With only a literal block, the method can be loaded and called at
+      # this site, giving the JS engine a separate inline cache for each call.
+      def compile_block_call
+        helper :with_block
+        with_temp do |receiver|
+          jsid = "$#{meth}"
+          push dce_use(meth), "$with_block((#{receiver} = "
+          compile_receiver
+          push ')', property(jsid), ", '#{jsid}', ", expr(iter), ").call(#{receiver})"
         end
       end
 

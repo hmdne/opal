@@ -43,6 +43,14 @@ describe "method_missing" do
     proc = proc { 1 }
     obj.baz(1, 2, &proc).should == [:baz, proc]
   end
+
+  it "forwards a literal block when the receiver has no stub" do
+    obj = MethodMissingSpecs::B.new
+    `obj['$absent?'] = undefined`
+    name, block = obj.absent? { |x| x + 1 }
+    name.should == :absent?
+    block.call(2).should == 3
+  end
 end
 
 describe "BasicObject#method_missing" do

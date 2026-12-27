@@ -46,6 +46,17 @@ module ::Opal
     }
   end
 
+  # Leave invocation to the caller. A stub may be absent when compiling
+  # without method_missing support or calling a bridged object.
+  def self.with_block(body, jsid, block, blockopts)
+    %x{
+      if (body == null) body = Opal.stub_for(jsid);
+      $apply_blockopts(block, blockopts);
+      body.$$p = block;
+      return body;
+    }
+  end
+
   def self.send2(recv, body, method, args, block, blockopts)
     %x{
       if (body == null && method != null && recv.$method_missing) {

@@ -97,7 +97,18 @@ RSpec.describe Opal::Compiler do
 
   it "should compile method calls" do
     expect_compiled("self.inspect").to include("$inspect()")
-    expect_compiled("self.map { |a| a + 10 }").to include("'map'")
+    expect_compiled("self.map { |a| a + 10 }").to include(".$map")
+  end
+
+  it 'invokes a method with just a literal block at the call site' do
+    js = compiled('items.each { |item| item }')
+    expect(js).to include('$with_block(($a = self.$items()).$each', '.call($a)')
+    expect(js).not_to include('$send(')
+  end
+
+  it 'uses send when evaluating arguments or converting an explicit block' do
+    expect_compiled('a(a {}) { 1 }').to include("$send(self, 'a', [")
+    expect_compiled('items.each(&block)').to include("$send(self.$items(), 'each', []")
   end
 
   it "adds method missing stubs" do

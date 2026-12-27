@@ -10,4 +10,17 @@ describe "Marshal.load" do
     hash.should == { 1 => 2 }
     hash.default.should == :def
   end
+
+  it 'preserves links to the enclosing struct and shared members' do
+    klass = Struct.new('MarshalLinks', :left, :right)
+    shared = []
+    object = klass.new(shared, shared)
+    shared << object
+
+    loaded = Marshal.load(Marshal.dump(object))
+    loaded.left.first.should equal(loaded)
+    loaded.right.should equal(loaded.left)
+  ensure
+    Struct.send(:remove_const, :MarshalLinks)
+  end
 end

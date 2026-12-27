@@ -330,10 +330,15 @@ module ::Marshal
     def read_struct
       klass_name = read(cache: false)
       klass = safe_const_get(klass_name)
-      attributes = read_hash(cache: false)
-      args = attributes.values_at(*klass.members)
-      result = klass.new(*args)
+      # The writer assigns the struct's link before any of its members.
+      result = klass.allocate
+      `#{result}.$$data = {}`
       @object_cache << result
+
+      attributes = read_hash(cache: false)
+      klass.members.each do |name|
+        `#{result}.$$data[#{name}] = #{attributes[name]}`
+      end
       result
     end
 

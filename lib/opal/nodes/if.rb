@@ -407,7 +407,9 @@ module Opal
       def compile
         helper :truthy
 
-        func_name = top_scope.new_temp
+        # Nested scopes can reuse a top-level temporary for a receiver.
+        func_name = compiler.unique_temp('ff')
+        top_scope.add_scope_temp(func_name)
         flip_flop_state = "#{func_name}.$$ff"
 
         # Start function definition, checking and initializing it if necessary

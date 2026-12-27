@@ -750,6 +750,11 @@ RSpec.describe Opal::Compiler do
   end
 
   describe '[regressions]' do
+    it 'gives each flip-flop a file-wide name distinct from scope temporaries' do
+      js = compiled('def pick(xs); xs&.select { |x| x if (a..b) || (c...d) }; end')
+      expect(js.scan(/\$ff\$\d+\.\$\$ff/).uniq.size).to eq(2)
+    end
+
     it 'accepts empty rescue within while loop' do
       # found running bm_vm1_rescue.rb
       # was raising: NoMethodError: undefined method `type' for nil:NilClass

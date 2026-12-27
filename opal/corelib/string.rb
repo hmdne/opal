@@ -379,6 +379,18 @@ class ::String < `String`
     }
 
     function slice_by_index_pos(string, index, length) {
+      string = string.valueOf();
+      if (index > string.length) return nil;
+
+      // Character offsets are UTF-16 offsets until the first astral character.
+      // Look one unit past the slice so a pair straddling its end is visible.
+      const end = length == null ? index + 1 : length < 0 ? length : index + length;
+      const prefix = end < 0 ? string : string.slice(0, end + 1);
+      if (!/[^\u0000-\uFFFF]/u.test(prefix)) {
+        if (length == null) return index === string.length ? nil : string[index];
+        return string.slice(index, end);
+      }
+
       let i = 0, result_l = 0, result;
       for (const c of string) {
         if (i < index) {

@@ -76,6 +76,25 @@ describe 'Unicode Astral Plane' do
     'a𝌆'.size.should == 2
   end
 
+  it 'slices by character even when the end falls inside a surrogate pair' do
+    text = 'λb𝌆cd𝌆'
+    text[1, 2].should == 'b𝌆'
+    text[2].should == '𝌆'
+    text[3..-2].should == 'cd'
+    text[6].should == nil
+    text[6, 1].should == ''
+    text[7, 0].should == nil
+  end
+
+  it 'preserves the encoding of a boxed string when slicing by offset' do
+    text = 'abcde'.b
+    text[1...-1].should == 'bcd'
+    text[1, 2].encoding.should == Encoding::BINARY
+    text[5].should == nil
+    text[5, 1].should == ''
+    text[6, 0].should == nil
+  end
+
   it 'returns the correct character or string by #[]' do
     'a𝌆'[1].should == '𝌆'
     'a𝌆a𝌆a𝌆'[1..3].should == '𝌆a𝌆'

@@ -65,8 +65,7 @@ module ::Opal
   def self.return_ivar(ivar)
     %x{
       return function() {
-        if (this[ivar] == null) { return nil; }
-        return this[ivar];
+        return this[ivar] ?? nil;
       }
     }
   end

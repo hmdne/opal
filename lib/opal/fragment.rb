@@ -108,8 +108,9 @@ module Opal
           @sexp
         end
       when @sexp.type == :iter
+        loc = @sexp.loc
         if loc.respond_to? :begin
-          @sexp.loc.begin # [1,2].each >{ }
+          loc.begin || @sexp # [1,2].each >{ }
         else
           @sexp
         end

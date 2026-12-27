@@ -36,6 +36,15 @@ RSpec.describe Opal::SourceMap::File do
     expect('$arg0);').to be_mapped_to_line_and_column(1, 2, **options)
   end
 
+  it 'maps block functions to the opening delimiter rather than the receiver' do
+    ['do |order| order.price end', '{ |order| order.price }'].each do |block|
+      compiler = Opal::Compiler.new("orders.each_pair #{block}", file: 'order.rb')
+      options = { file: 'order.rb', source: compiler.compile, map: compiler.source_map }
+
+      expect('function $$').to be_mapped_to_line_and_column(0, 17, **options)
+    end
+  end
+
   it 'correctly map generated code to original positions' do
     fragments = [
       # It doesn't matter too much to keep these fragments updated in terms of generated code,

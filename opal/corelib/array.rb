@@ -289,59 +289,46 @@ class ::Array < `Array`
     }
   end
 
-  def ==(other)
-    %x{
-      var recursed = {};
-
-      function _eqeq(array, other) {
-        var i, length, a, b;
-
-        if (array === other)
-          return true;
-
-        if (!other.$$is_array) {
-          if ($respond_to(other, '$to_ary')) {
-            return #{`other` == `array`};
-          } else {
-            return false;
-          }
-        }
-
-        if (array.$$constructor !== Array)
-          array = #{`array`.to_a};
-        if (other.$$constructor !== Array)
-          other = #{`other`.to_a};
-
-        if (array.length !== other.length) {
+  %x{
+    function arrayEqual(array, other, ancestors) {
+      if (array === other) return true;
+      if (!other.$$is_array) {
+        // BasicObject need not implement respond_to?.
+        const responds = other['$respond_to?'];
+        if (!responds || responds.$$stub) {
+          if (!other.$to_ary || other.$to_ary.$$stub) return false;
+        } else if (!$truthy(#{`other`.respond_to?(:to_ary)})) {
           return false;
         }
-
-        recursed[#{`array`.object_id}] = true;
-
-        for (i = 0, length = array.length; i < length; i++) {
-          a = array[i];
-          b = other[i];
-          if (a.$$is_array) {
-            if (b.$$is_array && b.length !== a.length) {
-              return false;
-            }
-            if (!recursed.hasOwnProperty(#{`a`.object_id})) {
-              if (!_eqeq(a, b)) {
-                return false;
-              }
-            }
-          } else {
-            if (!#{`a` == `b`}) {
-              return false;
-            }
-          }
-        }
-
-        return true;
+        return $truthy(#{`other` == `array`});
       }
 
-      return _eqeq(self, other);
+      const length = array.length;
+      if (length !== other.length) return false;
+
+      // Only pairs on the current path break cycles. A shared subarray may
+      // be compared with several different arrays in sibling positions.
+      for (let pair = ancestors; pair; pair = pair.parent) {
+        if (pair.left === array && pair.right === other) return true;
+      }
+
+      let path;
+      for (let i = 0; i < length; i++) {
+        const a = array[i], b = other[i];
+        if (Object.is(a, b)) continue;
+        if (a.$$is_array && a['$=='].$$pristine) {
+          if (!path) path = { left: array, right: other, parent: ancestors };
+          if (!arrayEqual(a, b, path)) return false;
+        } else if (!$truthy(#{`a` == `b`})) {
+          return false;
+        }
+      }
+      return true;
     }
+  }
+
+  def ==(other)
+    `arrayEqual(self, other)`
   end
 
   %x{
@@ -2616,5 +2603,5 @@ class ::Array < `Array`
   alias to_s inspect
 
   ::Opal.pristine singleton_class, :allocate
-  ::Opal.pristine self, :copy_instance_variables, :initialize_dup
+  ::Opal.pristine self, :copy_instance_variables, :initialize_dup, :==
 end

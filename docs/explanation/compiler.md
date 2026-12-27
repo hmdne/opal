@@ -54,6 +54,20 @@ finish the call. Falling through invokes the original dispatch path with
 the same values, so a missing target still reaches `method_missing`.
 Refinements, splats and explicit block passes bypass these rules.
 
+Use `block: 1` for a literal block with one plain parameter:
+
+```ruby
+specialize :each, arity: 0, block: 1, guard: 'Array.isArray($recv)' do |block|
+  each_element { line block, '($recv[i]);' }
+  line 'return ', receiver_reference, ';'
+end
+```
+
+`each_element` checks the current array length on every iteration, so a
+block can add or remove elements. The block is compiled once. Both the
+loop and the fallback use it with its original metadata. Blocks that need
+argument unpacking, such as `|first,|`, keep the usual `yield` behavior.
+
 
 [parser]: https://github.com/opal/opal/tree/master/lib/opal/parser.rb
 [compiler]: https://github.com/opal/opal/tree/master/lib/opal/compiler.rb

@@ -40,7 +40,7 @@ module Opal
           blockopts["$$has_top_level_mlhs_arg"] = "true"
         end
 
-        if has_trailing_comma_in_args?
+        if IterNode.has_trailing_comma_in_args?(original_args)
           blockopts["$$has_trailing_comma_in_args"] = "true"
         end
 
@@ -133,7 +133,7 @@ module Opal
         original_args.children.any? { |arg| arg.type == :mlhs }
       end
 
-      def has_trailing_comma_in_args?
+      def self.has_trailing_comma_in_args?(original_args)
         if original_args.loc && original_args.loc.expression
           args_source = original_args.loc.expression.source
           args_source.match(/,\s*\|/)

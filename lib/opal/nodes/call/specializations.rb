@@ -5,7 +5,7 @@ require 'opal/nodes/call'
 module Opal
   module Nodes
     class CallNode
-      Specialization = Struct.new(:arities, :guard, :body)
+      Specialization = Struct.new(:arities, :block_arity, :guard, :body)
 
       def self.specializations
         @specializations ||= {}
@@ -14,8 +14,8 @@ module Opal
       # Match the Ruby call shape at compile time. At runtime, check the
       # original implementation and any extra guard before entering the body.
       # Return from the body on success; fall through for ordinary dispatch.
-      def self.specialize(*names, arity:, guard: nil, &body)
-        rule = Specialization.new(Array(arity), guard, body)
+      def self.specialize(*names, arity:, block: nil, guard: nil, &body)
+        rule = Specialization.new(Array(arity), block, guard, body)
         names.each { |name| specializations[name] = rule }
       end
 
@@ -24,7 +24,25 @@ module Opal
         line 'if (target) return target.call(', *forwarded(args), ');'
       end
 
+      specialize :map, :collect, arity: 0, block: 1, guard: 'Array.isArray($recv)' do |block|
+        line 'const result = [];'
+        each_element { line 'result[i] = ', block, '($recv[i]);' }
+        line 'return result;'
+      end
+
+      specialize :each, arity: 0, block: 1, guard: 'Array.isArray($recv)' do |block|
+        each_element { line block, '($recv[i]);' }
+        line 'return ', receiver_reference, ';'
+      end
+
       private
+
+      # The block can append or remove elements during iteration.
+      def each_element(&body)
+        line 'for (let i = 0; i < $recv.length; i++) {'
+        indent(&body)
+        line '}'
+      end
 
       def send_lookup(name)
         key = name.sexp
@@ -47,9 +65,21 @@ module Opal
       def specialization
         rule = CallNode.specializations[meth]
         return unless rule && compiler.specialize_calls?
-        return if iter || splat? || @with_writer_temp
+        return if splat? || @with_writer_temp
+        return unless rule.arities.include?(arglist.children.size)
 
-        rule if rule.arities.include?(arglist.children.size)
+        rule if matches_block?(rule.block_arity)
+      end
+
+      # Only direct calls to these blocks agree with yield1. Leave argument
+      # unpacking, optional parameters and explicit block passes to the runtime.
+      def matches_block?(arity)
+        return !iter unless arity
+        return false unless iter&.type == :iter
+
+        args = iter.meta[:original_args]
+        args.children.size == arity && args.children.all? { |arg| arg.type == :arg } &&
+          !IterNode.has_trailing_comma_in_args?(args)
       end
 
       # Keep the original expressions outside the function: each runs once,
@@ -58,22 +88,45 @@ module Opal
         helper :builtins
         push dce_use(meth)
         args = arglist.children.map.with_index { |arg, i| compiler.fragment("$arg#{i}", scope, arg) }
-        params = ['$recv', *args.map(&:code)].join(', ')
-        condition = "$method && $method === $builtins#{method_jsid}"
-        condition += " && #{rule.guard}" if rule.guard
+        if iter
+          helper :apply_blockopts
+          helper :with_block
+          block = compiler.fragment('$block', scope, iter)
+        end
 
-        push "((#{params}) => {"
+        params = ['$recv', *args.map(&:code)]
+        params.push('$block', '$opts') if block
+        push "((#{params.join(', ')}) => {"
         indent do
-          line "const $method = $recv#{method_jsid};"
-          line "if (#{condition}) {"
-          indent { instance_exec(*args, &rule.body) }
-          line '}'
-          line 'return $method.call(', *forwarded(args), ');'
+          line 'const $method = ', receiver_reference, "#{method_jsid};"
+          compile_guarded_body(rule, args, block)
+          compile_fallback(args, block)
         end
         line '})('
         compile_receiver
         push ', ', expr(arglist) unless args.empty?
+        compile_block_pass
         push ')'
+      end
+
+      def compile_guarded_body(rule, args, block)
+        condition = "$method && $method === $builtins#{method_jsid}"
+        condition += " && #{rule.guard}" if rule.guard
+
+        line "if (#{condition}) {"
+        indent do
+          line '$apply_blockopts(', block, ', $opts);' if block
+          instance_exec(*args, *block, &rule.body)
+        end
+        line '}'
+      end
+
+      def compile_fallback(args, block)
+        if block
+          line "return $with_block($method, '$#{meth}', ", block, ', $opts).call(', *forwarded(args), ');'
+        else
+          line 'return $method.call(', *forwarded(args), ');'
+        end
       end
     end
   end

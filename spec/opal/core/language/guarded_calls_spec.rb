@@ -39,3 +39,38 @@ describe 'Guarded sends' do
     -> { obj.send(1) }.should raise_error(TypeError)
   end
 end
+
+describe 'Guarded array iteration' do
+  it 'checks each receiver for overrides and passes the same block on fallback' do
+    values = [1, 2]
+    offset = 3
+    read = ->(items) { items.map { |item| item + offset } }
+    read.call(values).should == [4, 5]
+    def values.map(&block)
+      [block.arity, block.call(10)]
+    end
+    read.call(values).should == [1, 13]
+    read.call(1..2).should == [4, 5]
+    read.call([3]).should == [6]
+  end
+
+  it 'observes mutations and returns the original receiver from each' do
+    values = [1, 2]
+    values.collect { |v| values << 3 if v == 1; v * 2 }.should == [2, 4, 6]
+    seen = []
+    result = values.each do |value|
+      seen << value
+      values.pop if value == 1
+    end
+    seen.should == [1, 2]
+    result.should equal(values)
+  end
+
+  it 'preserves block control flow, lexical self, and array arguments' do
+    [[1, 2]].map { |pair| [self, pair] }.should == [[self, [1, 2]]]
+    [[1, 2]].map { |first,| first }.should == [1]
+    [1, 2].map { |n| next :skip if n == 1; n }.should == [:skip, 2]
+    [1, 2].each { |n| break n if n == 2 }.should == 2
+    nil&.map { |n| raise n }.should == nil
+  end
+end

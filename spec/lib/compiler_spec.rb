@@ -101,8 +101,8 @@ RSpec.describe Opal::Compiler do
   end
 
   it 'invokes a method with just a literal block at the call site' do
-    js = compiled('items.each { |item| item }')
-    expect(js).to include('$with_block(($a = self.$items()).$each', '.call($a)')
+    js = compiled('items.each_pair { |item| item }')
+    expect(js).to include('$with_block(($a = self.$items()).$each_pair', '.call($a)')
     expect(js).not_to include('$send(')
   end
 
@@ -115,6 +115,28 @@ RSpec.describe Opal::Compiler do
     it 'guards the send implementation and looks up the target at the call site' do
       expect_compiled('obj.send(:price, 2)').to include('$method === $builtins.$send', '$recv.$price', '$method.call(')
       expect_compiled('obj.__send__(name)').to include('$method === $builtins.$__send__', '$recv[$jsid($arg0)]')
+    end
+
+    it 'checks the array and method before invoking the original block directly' do
+      %w[map collect each].each do |method|
+        js = compiled("items.#{method} { |item| item.price }")
+        expect(js).to include("$method === $builtins.$#{method} && Array.isArray($recv)",
+                              '$block($recv[i])', 'return $with_block($method')
+        expect(js.scan('self.$items()').size).to eq(1)
+        expect(js.scan('item.$price()').size).to eq(1)
+      end
+    end
+
+    it 'leaves other block shapes and refined methods to ordinary dispatch' do
+      js = compiled(<<~RUBY)
+        a.each; a.map(&:price); a.map(1) { |v| v }; a.map { 1 }
+        a.map { |v,| v }; a.map { |(v)| v }; a.map { |v, w| v }
+        a.map { |v=1| v }; a.map { |*v| v }
+        using M; a.each { |v| v }
+      RUBY
+      expect(js).not_to include('$builtins')
+      expect(js).to include('$refined_send(')
+      expect(compiled('a.map { |v| v }', specialize_calls: false)).not_to include('$builtins')
     end
 
     it 'keeps normal dispatch for unsupported shapes and when disabled' do

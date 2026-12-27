@@ -2607,6 +2607,12 @@ class ::Array < `Array`
   alias slice []
   alias to_s inspect
 
+  %x{
+    Opal.builtins.$each = self.$$prototype.$each;
+    Opal.builtins.$collect = self.$$prototype.$collect;
+    Opal.builtins.$map = self.$$prototype.$map;
+  }
+
   ::Opal.pristine singleton_class, :allocate
   ::Opal.pristine self, :copy_instance_variables, :initialize_dup, :==
 end

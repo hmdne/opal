@@ -45,6 +45,23 @@ RSpec.describe Opal::SourceMap::File do
     end
   end
 
+  it 'preserves the call, block and subsequent statement locations in a guarded loop' do
+    compiler = Opal::Compiler.new(<<~RUBY, file: 'order.rb')
+      orders.map do |order|
+        order.price
+      end
+      after_call
+    RUBY
+    options = { file: 'order.rb', source: compiler.compile, map: compiler.source_map }
+
+    expect('for (let i').to be_mapped_to_line_and_column(0, 6, **options)
+    expect('$block($recv[i])').to be_mapped_to_line_and_column(0, 11, **options)
+    expect('return $with_block').to be_mapped_to_line_and_column(0, 6, **options)
+    expect('function $$').to be_mapped_to_line_and_column(0, 11, **options)
+    expect('.$price()').to be_mapped_to_line_and_column(1, 7, **options)
+    expect('.$after_call()').to be_mapped_to_line_and_column(3, 0, **options)
+  end
+
   it 'correctly map generated code to original positions' do
     fragments = [
       # It doesn't matter too much to keep these fragments updated in terms of generated code,

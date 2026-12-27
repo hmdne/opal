@@ -1,4 +1,4 @@
-# helpers: truthy, coerce_to, respond_to, Opal, deny_frozen_access, freeze, freeze_props, jsid, each_ivar, slice
+# helpers: truthy, coerce_to, respond_to, Opal, deny_frozen_access, freeze_object, jsid, each_ivar, slice
 # use_strict: true
 # backtick_javascript: true
 
@@ -275,8 +275,7 @@ module ::Kernel
 
     %x{
       if (typeof(self) === "object") {
-        $freeze_props(self);
-        return $freeze(self);
+        return $freeze_object(self);
       }
       return self;
     }

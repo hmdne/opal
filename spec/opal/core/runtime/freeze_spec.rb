@@ -41,4 +41,37 @@ describe 'Frozen instance variables' do
     copy.update { false }.should == false
     copy.value.should == false
   end
+
+  it 'keeps lazy singleton classes and comparison state local to each frozen object' do
+    first = FreezeRecord.new.freeze
+    second = FreezeRecord.new.freeze
+    `Object.isFrozen(#{first})`.should == true
+    singleton = first.singleton_class
+    singleton.frozen?.should == true
+    second.singleton_class.should_not equal(singleton)
+    first.singleton_class.should equal(singleton)
+    (first <=> second).should == nil
+    (first <=> first).should == 0
+    `#{first}.$$comparable`.should == true
+    `#{second}.$$comparable == null`.should == true
+  end
+
+  it 'preserves a singleton class created before freezing' do
+    record = FreezeRecord.new
+    singleton = record.singleton_class
+    record.freeze
+    record.singleton_class.should equal(singleton)
+    singleton.frozen?.should == true
+    `Reflect.set(#{record}, "value", 2)`.should == false
+  end
+
+  it 'leaves hidden, symbol and internal JavaScript fields writable' do
+    [['cache', false], [`Symbol('cache')`, true], ['$$cache', true]].each do |field, enumerable|
+      record = FreezeRecord.new
+      `Object.defineProperty(#{record}, #{field}, { writable: true, enumerable: #{enumerable} })`
+      record.freeze
+      `Reflect.set(#{record}, #{field}, 2)`.should == true
+      `Reflect.set(#{record}, "value", 2)`.should == false
+    end
+  end
 end

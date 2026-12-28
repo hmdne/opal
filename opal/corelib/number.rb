@@ -132,9 +132,19 @@ class ::Number < ::Numeric
     }
   end
 
+  %x{
+    // Apply the mask one word at a time, keeping the top word signed.
+    function bit_and(left, right) {
+      if ((left | 0) === left && (right | 0) === right) return left & right;
+      const high = bit_and(Math.floor(left / 0x100000000), Math.floor(right / 0x100000000));
+      return high * 0x100000000 + ((left & right) >>> 0);
+    }
+  }
+
   def &(other)
     %x{
       if (other.$$is_number) {
+        if (Number.isInteger(self) && Number.isInteger(other)) return bit_and(self, other);
         return self & other;
       }
       else {
@@ -238,16 +248,46 @@ class ::Number < ::Numeric
     nil
   end
 
+  %x{
+    function shift(value, count) {
+      // JS shifts truncate to 32 bits and mask the count modulo 32.
+      // Use them only when the operand and result fit.
+      if (count >= 0 && count < 32) {
+        const shifted = value << count;
+        if ((shifted >> count) === value) return shifted;
+      } else if (count < 0 && count > -32 && (value | 0) === value) {
+        return value >> -count;
+      }
+      return wide_shift(value, count);
+    }
+
+    function wide_shift(value, count) {
+      if (!Number.isInteger(value)) value |= 0;
+      if (value === 0) return 0;
+      if (count < 0) {
+        // The divisor 2**1024 exceeds every finite Number.
+        if (count <= -1024) return value < 0 ? -1 : 0;
+        return Math.floor(value / Math.pow(2, -count));
+      }
+
+      const result = value * Math.pow(2, count);
+      if (!Number.isFinite(result)) {
+        #{::Kernel.raise ::RangeError, 'shift width too big'};
+      }
+      return result;
+    }
+  }
+
   def <<(count)
     count = ::Opal.coerce_to!(count, ::Integer, :to_int) unless `Number.isInteger(count)`
 
-    `#{count} > 0 ? self << #{count} : self >> -#{count}`
+    `shift(self, count)`
   end
 
   def >>(count)
     count = ::Opal.coerce_to!(count, ::Integer, :to_int) unless `Number.isInteger(count)`
 
-    `#{count} > 0 ? self >> #{count} : self << -#{count}`
+    `shift(self, -count)`
   end
 
   def [](bit)
@@ -617,7 +657,8 @@ class ::Number < ::Numeric
 
       ndigits = ::Opal.coerce_to!(ndigits, ::Integer, :to_int)
 
-      if ndigits < ::Integer::MIN
+      # CRuby converts the precision to a signed 32-bit int.
+      if `(ndigits | 0) !== ndigits`
         ::Kernel.raise ::RangeError, 'out of bounds'
       end
 

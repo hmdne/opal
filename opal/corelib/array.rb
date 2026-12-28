@@ -1807,7 +1807,13 @@ class ::Array < `Array`
     %x{
       $deny_frozen_access(self);
 
-      fast_push(self, objects);
+      // Keep the rest array local on single pushes so V8 can elide it.
+      // At the maximum array length, native push must raise RangeError.
+      if (objects.length === 1 && self.length < 0xffffffff) {
+        self[self.length] = objects[0];
+      } else {
+        fast_push(self, objects);
+      }
     }
 
     self

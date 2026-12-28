@@ -1474,8 +1474,14 @@ class ::String < `String`
 
   def length
     %x{
+      // UTF-16 length counts characters unless a surrogate pair spans two units.
+      const string = self.valueOf();
+      if (!/[^\u0000-\uFFFF]/u.test(string)) return string.length;
+
       let length = 0;
-      for (let _c of self) { length++; }
+      for (let i = 0; i < string.length; length++) {
+        i += string.codePointAt(i) > 0xFFFF ? 2 : 1;
+      }
       return length;
     }
   end

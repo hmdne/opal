@@ -76,6 +76,18 @@ describe 'Unicode Astral Plane' do
     'a𝌆'.size.should == 2
   end
 
+  it 'counts adjacent pairs and combining characters on primitive and boxed strings' do
+    text = "λ𝌆🚲e\u0301"
+    text.length.should == 5
+    text.dup.size.should == 5
+    ('中' * 200).length.should == 200
+  end
+
+  it 'counts unpaired JavaScript surrogates individually' do
+    `String.fromCharCode(0xd800, 0x61, 0xdc00)`.length.should == 3
+    `String.fromCharCode(0xd800, 0xd800, 0xdc00, 0xdc00)`.size.should == 3
+  end
+
   it 'slices by character even when the end falls inside a surrogate pair' do
     text = 'λb𝌆cd𝌆'
     text[1, 2].should == 'b𝌆'

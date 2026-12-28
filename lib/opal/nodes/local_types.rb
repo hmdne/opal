@@ -30,6 +30,10 @@ module Opal
         case node.type
         when :int, :float
           :number
+        when :sym
+          :string
+        when :str
+          :string if StringNode.primitive?(node.children.first)
         when :array
           node.children.each { |child| visit(child, locals) }
           :array
@@ -43,6 +47,7 @@ module Opal
         when :extract_post_arg
           locals[node.children.first] = nil
         when :masgn
+          @unsupported = true if @in_block
           lhs, rhs = *node
           type = visit(rhs, locals)
           # A nested target or a setter can run arbitrary code between reads.
@@ -54,6 +59,7 @@ module Opal
         when :lvar
           @reads[node] = locals[node.children.first]
         when :lvasgn
+          @unsupported = true if @in_block
           name, value = *node
           locals[name] = visit(value, locals)
         when :begin, :kwbegin
@@ -75,11 +81,24 @@ module Opal
           visit_loop(node, locals)
         when :send
           visit_call(node, locals)
-        when :nil, :true, :false, :self, :sym, :str, :ivar, :gvar, :cvar
+        when :iter
+          visit_block(node)
+        when :nil, :true, :false, :self, :ivar, :gvar, :cvar, :initialize_iter_arg
           nil
         else
           @unsupported = true
         end
+      end
+
+      # A block may escape or run more than once. Check for writes to
+      # captured locals, without assuming any outer type inside the block.
+      def visit_block(node)
+        outer = @in_block
+        @in_block = true
+        @unsupported = true unless node.meta[:original_args].children.all? { |arg| arg.type == :arg }
+        visit(node.children.last, {})
+        @in_block = outer
+        nil
       end
 
       def visit_call(node, locals)

@@ -56,6 +56,19 @@ module Opal
         node.type == :array || (node.type == :lvar && scope.local_type(node) == :array)
       end
 
+      def known_string?(node)
+        case node.type
+        when :sym then true
+        when :str then StringNode.primitive?(node.children.first)
+        when :lvar then scope.local_type(node) == :string
+        end
+      end
+
+      def known_truthy?(node)
+        %i[true str].include?(node.type) || known_string?(node) || known_array?(node) ||
+          (compiler.inline_operators? && known_number?(node))
+      end
+
       def known_number?(node)
         return false unless node
 

@@ -163,6 +163,33 @@ RSpec.describe Opal::Compiler do
   end
 
   describe 'guarded calls' do
+    it 'checks the method but skips proven name, receiver and tag checks' do
+      js = compiled(<<~RUBY)
+        def prices(flag, *items)
+          name = flag ? :price : "cost"
+          send(name)
+          items.map { |item| item.send(:price) }
+          catch(0) { run }
+        end
+      RUBY
+      expect(js).to include('$builtins.$send', '$builtins.$map', '$builtins.$catch', '$recv.$price')
+      expect(js).not_to include('typeof $arg0', 'Array.isArray($recv)', 'Opal.truthy($arg0)')
+    end
+
+    it 'retains checks after conflicting writes and for false or nil tags' do
+      js = compiled('name = :size; name = input if flag; send(name)')
+      expect(js).to include('typeof $arg0')
+      js = compiled('xs = []; f { xs = input }; xs.each { |x| x }')
+      expect(js).to include('Array.isArray($recv)')
+      %w[false nil input].each do |tag|
+        expect_compiled("catch(#{tag}) { run }").to include('Opal.truthy($arg0)')
+      end
+    end
+
+    it 'leaves boxed method names to the runtime without treating their bytes as identifiers' do
+      expect_compiled('send("\xff")').to include('typeof $arg0', '[$jsid($arg0)]', '$str(')
+    end
+
     it 'guards the send implementation and looks up the target at the call site' do
       expect_compiled('obj.send(:price, 2)').to include('$method === $builtins.$send', '$recv.$price', '$method.call(')
       expect_compiled('obj.__send__(name)').to include('$method === $builtins.$__send__', '$recv[$jsid($arg0)]')

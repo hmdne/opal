@@ -37,7 +37,7 @@ Rules live in `lib/opal/nodes/call/specializations.rb`. Here is a simplified
 rule for `send` with just a method name:
 
 ```ruby
-specialize :send, arity: 1, guard: 'typeof $arg0 === "string"' do |name|
+specialize :send, arity: 1, guard: :string_name do |name|
   line 'const target = ', receiver_reference, send_lookup(name), ';'
   line 'if (target) return target.call(', receiver_reference, ');'
 end
@@ -57,7 +57,7 @@ Refinements, splats and explicit block passes bypass these rules.
 Use `block: 1` for a literal block with one plain parameter:
 
 ```ruby
-specialize :each, arity: 0, block: 1, guard: 'Array.isArray($recv)' do |block|
+specialize :each, arity: 0, block: 1, guard: :array_receiver do |block|
   each_element { line block, '($recv[i]);' }
   line 'return ', receiver_reference, ';'
 end
@@ -73,6 +73,33 @@ argument unpacking, such as `|first,|`, keep the usual `yield` behavior.
 directly for a truthy tag. If the block throws, a replacement block
 rethrows the same exception inside `Kernel#catch`. This keeps tag matching
 and restoration of `$!` in corelib and runs the user's block only once.
+
+### Local type propagation
+
+The named guards `:array_receiver`, `:string_name` and `:truthy_tag` emit
+runtime checks only when the compiler cannot prove the property. For example:
+
+```ruby
+def prices(*items)
+  items.map { |item| item.send(:price) }
+end
+```
+
+`items` is a rest array and `:price` becomes a JavaScript string. The compiler
+can omit `Array.isArray` and `typeof` here. It still checks the implementations
+of `map` and `send` so overrides work. A JavaScript string used as a rule's
+`guard` is always emitted as written.
+
+`LocalTypes` tracks each local read separately. After a branch it keeps only
+facts shared by both exits. It repeats loop analysis until the facts at the
+loop head hold across iterations. Blocks can escape, so they inherit no local
+facts. A block writing locals, `binding`, `eval`, inline JavaScript or
+unsupported control flow disables local inference for the enclosing scope.
+
+With `inline_operators` enabled, two known numbers can use native arithmetic
+and comparisons. A known array can supply a single splat directly to a call;
+an explicit block pass still needs a copy because evaluating it can change
+the array before the call.
 
 [parser]: https://github.com/opal/opal/tree/master/lib/opal/parser.rb
 [compiler]: https://github.com/opal/opal/tree/master/lib/opal/compiler.rb

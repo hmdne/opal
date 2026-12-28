@@ -41,6 +41,15 @@ describe 'Guarded sends' do
 end
 
 describe 'Guarded array iteration' do
+  it 'respects an override even when the receiver is known to be a rest array' do
+    def map_items(*items)
+      items.define_singleton_method(:map) { |&block| block.call(7) }
+      items.map { |i| i * 2 }
+    end
+
+    map_items(1, 2).should == 14
+  end
+
   it 'checks each receiver for overrides and passes the same block on fallback' do
     values = [1, 2]
     offset = 3

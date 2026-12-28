@@ -62,12 +62,21 @@ module Opal
         end
       end
 
+      def self.primitive?(value)
+        if RUBY_ENGINE == 'opal'
+          value.valid_encoding?
+        else
+          value.encoding == Encoding::UTF_8 && value.valid_encoding?
+        end
+      end
+
       def compile
         string_value = value
 
         sanitized_value = sanitize_utf16(string_value)
 
         push translate_escape_chars(sanitized_value)
+        return if StringNode.primitive?(value)
 
         if RUBY_ENGINE != 'opal'
           encoding = string_value.encoding

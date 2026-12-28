@@ -19,23 +19,23 @@ module Opal
         names.each { |name| specializations[name] = rule }
       end
 
-      specialize :send, :__send__, arity: 1..4, guard: 'typeof $arg0 === "string"' do |name, *args|
+      specialize :send, :__send__, arity: 1..4, guard: :string_name do |name, *args|
         line 'const target = ', receiver_reference, send_lookup(name), ';'
         line 'if (target) return target.call(', *forwarded(args), ');'
       end
 
-      specialize :map, :collect, arity: 0, block: 1, guard: 'Array.isArray($recv)' do |block|
+      specialize :map, :collect, arity: 0, block: 1, guard: :array_receiver do |block|
         line 'const result = [];'
         each_element { line 'result[i] = ', block, '($recv[i]);' }
         line 'return result;'
       end
 
-      specialize :each, arity: 0, block: 1, guard: 'Array.isArray($recv)' do |block|
+      specialize :each, arity: 0, block: 1, guard: :array_receiver do |block|
         each_element { line block, '($recv[i]);' }
         line 'return ', receiver_reference, ';'
       end
 
-      specialize :catch, arity: 1, block: 0..1, guard: 'Opal.truthy($arg0)' do |tag, block|
+      specialize :catch, arity: 1, block: 0..1, guard: :truthy_tag do |tag, block|
         line 'try {'
         indent { line 'return ', block, '(', tag, ');' }
         line '} catch (error) {'
@@ -58,7 +58,7 @@ module Opal
 
       def send_lookup(name)
         key = name.sexp
-        if %i[sym str].include?(key.type) && valid_name?("$#{key.children.first}")
+        if %i[sym str].include?(key.type) && known_string?(key) && valid_name?("$#{key.children.first}")
           compiler.fragment(".$#{key.children.first}", scope, key)
         else
           helper :jsid
@@ -120,9 +120,25 @@ module Opal
         push ')'
       end
 
+      # Skip proven value checks. Even a literal can have a redefined
+      # method, so the method identity check stays in both cases.
+      def value_guard(guard)
+        case guard
+        when :array_receiver
+          'Array.isArray($recv)' unless known_array?(receiver_sexp)
+        when :string_name
+          'typeof $arg0 === "string"' unless known_string?(arglist.children.first)
+        when :truthy_tag
+          'Opal.truthy($arg0)' unless known_truthy?(arglist.children.first)
+        else
+          guard
+        end
+      end
+
       def compile_guarded_body(rule, args, block)
         condition = "$method && $method === $builtins#{method_jsid}"
-        condition += " && #{rule.guard}" if rule.guard
+        guard = value_guard(rule.guard)
+        condition += " && #{guard}" if guard
 
         line "if (#{condition}) {"
         indent { instance_exec(*args, *block, &rule.body) }

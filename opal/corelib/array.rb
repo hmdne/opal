@@ -1155,7 +1155,7 @@ class ::Array < `Array`
         return self.length === 0 ? nil : self[0];
       }
 
-      if (!Number.isInteger(count)) count = $coerce_to(count, #{::Integer}, 'to_int');
+      if (!Number.isInteger(count)) count = #{::Opal.coerce_to!(count, ::Integer, :to_int)};
 
       if (count < 0) {
         #{::Kernel.raise ::ArgumentError, 'negative array size'};
@@ -1524,17 +1524,13 @@ class ::Array < `Array`
         return self.length === 0 ? nil : self[self.length - 1];
       }
 
-      if (!Number.isInteger(count)) count = $coerce_to(count, #{::Integer}, 'to_int');
+      if (!Number.isInteger(count)) count = #{::Opal.coerce_to!(count, ::Integer, :to_int)};
 
       if (count < 0) {
         #{::Kernel.raise ::ArgumentError, 'negative array size'};
       }
 
-      if (count > self.length) {
-        count = self.length;
-      }
-
-      return self.slice(self.length - count, self.length);
+      return arraySlice(self, Math.max(self.length - count, 0));
     }
   end
 
@@ -1665,21 +1661,23 @@ class ::Array < `Array`
       return `self.pop()`
     end
 
-    count = `$coerce_to(count, #{::Integer}, 'to_int')` unless `Number.isInteger(count)`
+    unless `Number.isInteger(count)`
+      count = ::Opal.coerce_to!(count, ::Integer, :to_int)
+      `$deny_frozen_access(self)`
+    end
 
     if `count < 0`
       ::Kernel.raise ::ArgumentError, 'negative array size'
     end
 
-    return [] if `self.length === 0`
+    return [] if `self.length === 0 || count === 0`
+    return `[self.pop()]` if `count === 1`
 
-    if `count === 1`
-      `[self.pop()]`
-    elsif `count > self.length`
-      `self.splice(0, self.length)`
-    else
-      `self.splice(self.length - count, self.length)`
-    end
+    %x{
+      var start = Math.max(self.length - count, 0), items = arraySlice(self, start);
+      self.length = start;
+      return items;
+    }
   end
 
   def product(*args, &block)
@@ -2067,15 +2065,23 @@ class ::Array < `Array`
       return `shiftNoArg(self)`
     end
 
-    count = `$coerce_to(count, #{::Integer}, 'to_int')` unless `Number.isInteger(count)`
+    unless `Number.isInteger(count)`
+      count = ::Opal.coerce_to!(count, ::Integer, :to_int)
+      `$deny_frozen_access(self)`
+    end
 
     if `count < 0`
       ::Kernel.raise ::ArgumentError, 'negative array size'
     end
 
-    return [] if `self.length === 0`
+    return [] if `self.length === 0 || count === 0`
 
-    `self.splice(0, count)`
+    %x{
+      var length = self.length, items = arraySlice(self, 0, count);
+      for (var i = count; i < length; i++) self[i - count] = self[i];
+      self.length = length - items.length;
+      return items;
+    }
   end
 
   def shuffle(rng = undefined)

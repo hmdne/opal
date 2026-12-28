@@ -1217,78 +1217,74 @@ class ::Array < `Array`
     }
   end
 
-  def flatten(level = undefined)
-    %x{
-      function _flatten(array, level) {
-        var result = [],
-            i, length,
-            item, ary;
+  %x{
+    function flattenArray(array, level, destructive) {
+      if (level === undefined || level === nil) {
+        level = -1;
+      } else {
+        level = $coerce_to(level, #{::Integer}, 'to_int');
+        if (level === 0) return destructive ? nil : arraySlice(array);
+      }
 
-        array = #{`array`.to_a};
+      // Each stack entry holds the parent array and its next index.
+      // A finite depth bounds even cyclic inputs, so only track the
+      // active path for unlimited flattening.
+      var stack = [], result = [], changed = false, i = 0, item, ary,
+          path = level > 0 ? null : new Set([array]);
 
-        for (i = 0, length = array.length; i < length; i++) {
-          item = array[i];
+      while (true) {
+        if (i >= array.length) {
+          if (stack.length === 0) break;
+          if (path) path.delete(array);
+          i = stack.pop();
+          array = stack.pop();
+          continue;
+        }
 
-          if (!$respond_to(item, '$to_ary', true)) {
-            result.push(item);
-            continue;
-          }
-
-          ary = #{`item`.to_ary};
-
-          if (ary === nil) {
+        item = array[i++];
+        if (Array.isArray(item)) {
+          ary = item;
+        } else {
+          if (!$respond_to(item, '$to_ary', true) || (ary = #{`item`.to_ary}) === nil) {
             result.push(item);
             continue;
           }
 
           if (!ary.$$is_array) {
-            #{::Kernel.raise ::TypeError, "can't convert #{`ary`.class} into Array (#{`ary`.class}#to_ary gives #{`ary`.class})"};
-          }
-
-          if (ary === self || ary === array) {
-            #{::Kernel.raise ::ArgumentError, 'tried to flatten recursive array'};
-          }
-
-          switch (level) {
-          case undefined:
-            result = result.concat(_flatten(ary));
-            break;
-          case 0:
-            result.push(ary);
-            break;
-          default:
-            fast_push(result, _flatten(ary, level - 1));
+            Opal.type_error(item, Opal.Array, 'to_ary', ary);
           }
         }
-        return result;
+
+        changed = true;
+        if (path) {
+          if (path.has(ary)) {
+            #{::Kernel.raise ::ArgumentError, 'tried to flatten recursive array'};
+          }
+          path.add(ary);
+        } else if (stack.length / 2 + 1 === level) {
+          // Do not try to coerce elements beyond the depth limit.
+          fast_push(result, ary);
+          continue;
+        }
+
+        stack.push(array, i);
+        array = ary;
+        i = 0;
       }
 
-      if (level !== undefined) {
-        level = $coerce_to(level, #{::Integer}, 'to_int');
-      }
-
-      return _flatten(self, level);
+      return destructive && !changed ? nil : result;
     }
+  }
+
+  def flatten(level = undefined)
+    `flattenArray(self, level, false)`
   end
 
   def flatten!(level = undefined)
     %x{
       $deny_frozen_access(self);
-
-      var flattened = #{flatten level};
-
-      if (self.length == flattened.length) {
-        for (var i = 0, length = self.length; i < length; i++) {
-          if (self[i] !== flattened[i]) {
-            break;
-          }
-        }
-
-        if (i == length) {
-          return nil;
-        }
-      }
-
+      var flattened = flattenArray(self, level, true);
+      if (flattened === nil) return nil;
       #{replace `flattened`};
     }
 

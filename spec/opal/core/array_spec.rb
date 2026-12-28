@@ -26,3 +26,43 @@ describe 'Array#hash' do
     [parent].hash.should == [child].hash
   end
 end
+
+describe 'Array#flatten' do
+  it 'allows cycles up to a finite depth and detects nested cycles without a limit' do
+    a = [1]
+    b = [2, a]
+    a << b
+    a.flatten(0).last.should equal(b)
+    a.flatten(2).should == [1, 2, 1, b]
+    -> { [a].flatten(nil) }.should raise_error(ArgumentError)
+    -> { [a].flatten }.should raise_error(ArgumentError)
+    -> { [a].flatten(-1) }.should raise_error(ArgumentError)
+  end
+
+  it 'accepts shared children and deeply nested inputs' do
+    child = [1]
+    20_000.times { child = [child] }
+    [child, child].flatten.should == [1, 1]
+  end
+
+  it 'uses the contents of array subclasses directly' do
+    subclass = Class.new(Array) do
+      def to_a
+        raise 'unexpected to_a'
+      end
+
+      def to_ary
+        raise 'unexpected to_ary'
+      end
+    end
+    [subclass[1, 2]].flatten.should == [1, 2]
+  end
+
+  it 'reports whether flatten! expanded an array even when the elements look unchanged' do
+    a = []
+    a << a
+    a.flatten!(1).should equal(a)
+    a.first.should equal(a)
+    [Float::NAN].flatten!.should == nil
+  end
+end

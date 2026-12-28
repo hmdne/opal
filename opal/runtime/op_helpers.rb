@@ -88,9 +88,38 @@ module ::Opal
     }
   end
 
-  # Arrays of size > 32 elements that contain only strings,
-  # symbols, integers and nils are compiled as a self-extracting
-  # string.
+  # See TargetedPatches#pack_integers. Decode directly into the final array
+  # without splitting the string or creating a string for each number.
+  def self.unpack_ints(data, size)
+    %x{
+      const result = new Array(size);
+      let pos = 0, last = 0, repeat = false;
+      for (let i = 0; i < data.length; i++) {
+        let digit = data.charCodeAt(i) - 63, token = digit & 31;
+        for (let shift = 5; digit >= 32; shift += 5) {
+          digit = data.charCodeAt(++i) - 63;
+          token |= (digit & 31) << shift;
+        }
+
+        if (repeat) {
+          const value = result[pos - 1];
+          for (let j = 0; j < token; j++) result[pos++] = value;
+          repeat = false;
+        } else if (token === 0) {
+          repeat = true;
+        } else if (token === 1) {
+          result[pos++] = nil;
+        } else {
+          token -= 2;
+          last += (token >>> 1) ^ -(token & 1);
+          result[pos++] = last;
+        }
+      }
+      return result;
+    }
+  end
+
+  # Mixed literals and arrays that are shorter as comma-separated text.
   def self.large_array_unpack(str)
     %x{
       var array = str.split(","), length = array.length, i;

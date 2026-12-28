@@ -15,6 +15,18 @@ RSpec.describe Opal::Compiler do
     end
   end
 
+  describe 'large array literals' do
+    it 'packs runs and small integer deltas only when shorter than decimal text' do
+      expect_compiled((1..100).to_a.inspect).to include('Opal.unpack_ints(')
+      expect_compiled(([nil, nil, 0, 0] * 15).inspect).to include('Opal.large_array_unpack(')
+    end
+
+    it 'keeps mixed literals and out-of-range integers out of the integer decoder' do
+      expect_compiled(([42] * 40 + [:word, 'text']).inspect).to include('Opal.large_array_unpack(')
+      expect_compiled(([42] * 40 + [1_000_001]).inspect).not_to include('unpack')
+    end
+  end
+
   describe 'array splats' do
     it 'uses the copy from a leading splat directly' do
       expect_compiled('[*items]').to include('return $to_a(self.$items())')

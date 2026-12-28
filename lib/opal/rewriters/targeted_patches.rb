@@ -79,15 +79,55 @@ module Opal
             true
           end
 
-          if ssin_array
-            str = children.map { |i| i.children.first.to_s }.join(',')
-            node.updated(:jscall, [s(:js_tmp, :Opal), :large_array_unpack, s(:sym, str)])
-          else
-            super
+          return super unless ssin_array
+
+          values = children.map { |child| child.children.first }
+          csv = values.join(',')
+          if children.all? { |child| child.type == :int || child.type == :nil }
+            packed = pack_integers(values)
+            # Include JavaScript string escaping and the extra length argument.
+            if packed.inspect.size + values.size.to_s.size < csv.size
+              return node.updated(:jscall, [s(:js_tmp, :Opal), :unpack_ints, s(:sym, packed), s(:int, values.size)])
+            end
           end
-        else
-          super
+          return node.updated(:jscall, [s(:js_tmp, :Opal), :large_array_unpack, s(:sym, csv)])
         end
+
+        super
+      end
+
+      private
+
+      # Lexer tables often repeat the same value or step by a small amount.
+      # Token 0 introduces a repeat count, 1 means nil, and 2+ is a zigzag
+      # encoded delta from the last integer (even across runs of nil).
+      def pack_integers(values)
+        digits = []
+        last = 0
+        values.chunk_while { |a, b| a == b }.each do |run|
+          value = run.first
+          if value.nil?
+            write_integer(digits, 1)
+          else
+            delta = value - last
+            write_integer(digits, 2 + (delta.negative? ? -2 * delta - 1 : 2 * delta))
+            last = value
+          end
+          if run.size > 1
+            write_integer(digits, 0)
+            write_integer(digits, run.size - 1)
+          end
+        end
+        digits.join
+      end
+
+      # Five bits per printable character, with bit 5 marking continuation.
+      def write_integer(digits, value)
+        while value >= 32
+          digits << (63 + 32 + (value & 31)).chr
+          value >>= 5
+        end
+        digits << (63 + value).chr
       end
     end
   end

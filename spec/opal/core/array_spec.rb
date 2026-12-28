@@ -64,6 +64,15 @@ describe 'Array#flatten' do
     [child, child].flatten.should == [1, 1]
   end
 
+  it 'detects a cycle after revisiting a shared child in flatten!' do
+    child = [1]
+    parent = [child, [child]]
+    parent << [parent]
+    -> { parent.flatten! }.should raise_error(ArgumentError)
+    parent.first.should equal(child)
+    parent.last.first.should equal(parent)
+  end
+
   it 'uses the contents of array subclasses directly' do
     subclass = Class.new(Array) do
       def to_a

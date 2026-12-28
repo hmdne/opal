@@ -1204,11 +1204,13 @@ class ::Array < `Array`
 
         changed = true;
         if (level < 0) {
-          if (!path) path = new Set([array]);
-          if (path.has(ary)) {
+          if (!path) path = new Set().add(array);
+          // A repeated ancestor leaves the path unchanged.
+          const size = path.size;
+          path.add(ary);
+          if (path.size === size) {
             #{::Kernel.raise ::ArgumentError, 'tried to flatten recursive array'};
           }
-          path.add(ary);
         } else if (stack.length / 2 + 1 === level) {
           // Do not try to coerce elements beyond the depth limit.
           fast_push(result, ary);

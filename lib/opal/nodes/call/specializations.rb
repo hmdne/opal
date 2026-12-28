@@ -35,6 +35,18 @@ module Opal
         line 'return ', receiver_reference, ';'
       end
 
+      specialize :catch, arity: 1, block: 0..1, guard: 'Opal.truthy($arg0)' do |tag, block|
+        line 'try {'
+        indent { line 'return ', block, '(', tag, ');' }
+        line '} catch (error) {'
+        # Let the original catch match the tag and restore $! without
+        # running the user's block a second time.
+        indent do
+          line "return $with_block($method, '$catch', () => { throw error; }).call(", receiver_reference, ', ', tag, ');'
+        end
+        line '}'
+      end
+
       private
 
       # The block can append or remove elements during iteration.
@@ -78,7 +90,7 @@ module Opal
         return false unless iter&.type == :iter
 
         args = iter.meta[:original_args]
-        args.children.size == arity && args.children.all? { |arg| arg.type == :arg } &&
+        Array(arity).include?(args.children.size) && args.children.all? { |arg| arg.type == :arg } &&
           !IterNode.has_trailing_comma_in_args?(args)
       end
 

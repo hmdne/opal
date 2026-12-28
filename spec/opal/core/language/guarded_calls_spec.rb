@@ -74,3 +74,38 @@ describe 'Guarded array iteration' do
     nil&.map { |n| raise n }.should == nil
   end
 end
+
+describe 'Guarded catch' do
+  it 'evaluates the tag and block only once and catches across unrelated tags' do
+    seen = []
+    tag = -> { seen << :tag; :outer }
+    value = catch(tag.call) do |outer|
+      catch(:inner) do
+        seen << outer
+        throw outer, 42
+      end
+    end
+    value.should == 42
+    seen.should == [:tag, :outer]
+  end
+
+  it 'preserves the current exception and propagates other exits' do
+    begin
+      raise 'outer'
+    rescue RuntimeError => original
+      catch(:done) { throw :done, 1 }.should == 1
+      $!.should equal(original)
+    end
+    catch(:stop) { break 2 }.should == 2
+    -> { catch(:stop) { raise 'inner' } }.should raise_error(RuntimeError, 'inner')
+  end
+
+  it 'calls an override with the original receiver, tag and block' do
+    obj = Object.new
+    def obj.catch(tag, &block)
+      [tag, block.call(:override)]
+    end
+
+    obj.catch(:tag) { |value| [value, self] }.should == [:tag, [:override, self]]
+  end
+end

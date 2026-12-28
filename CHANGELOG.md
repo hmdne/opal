@@ -24,6 +24,7 @@ Changes are grouped as follows:
 - Keep frozen instance variables as read-only data properties so V8 can share object shapes across instances ([#2789](https://github.com/opal/opal/pull/2789))
 - Specialize calls to `send` and `__send__` when the original core methods are in use. Set `specialize_calls: false` to disable guarded calls ([#2789](https://github.com/opal/opal/pull/2789))
 - Generate guarded loops for `Array#map`, `Array#collect` and `Array#each` with a single plain block parameter ([#2789](https://github.com/opal/opal/pull/2789))
+- Call simple blocks directly for tagged `Kernel#catch` and use corelib to handle exceptions ([#2789](https://github.com/opal/opal/pull/2789))
 
 ### Fixed
 

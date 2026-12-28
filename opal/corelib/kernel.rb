@@ -843,6 +843,7 @@ module ::Kernel
     return e.value if e.tag == tag
     ::Kernel.raise
   end
+  `Opal.builtins.$catch = self.$$prototype.$catch`
 
   def throw(tag, obj = nil)
     ::Kernel.raise ::UncaughtThrowError.new(tag, obj)

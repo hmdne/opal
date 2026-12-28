@@ -62,6 +62,25 @@ RSpec.describe Opal::SourceMap::File do
     expect('.$after_call()').to be_mapped_to_line_and_column(3, 0, **options)
   end
 
+  it 'maps both catch paths to the tag and block without shifting the next statement' do
+    compiler = Opal::Compiler.new(<<~RUBY, file: 'order.rb')
+      catch(
+        :invalid
+      ) do
+        validate
+      end
+      after_call
+    RUBY
+    options = { file: 'order.rb', source: compiler.compile, map: compiler.source_map }
+
+    expect('$block($arg0)').to be_mapped_to_line_and_column(2, 2, **options)
+    expect('$arg0);').to be_mapped_to_line_and_column(1, 2, **options)
+    expect('throw error').to be_mapped_to_line_and_column(0, 0, **options)
+    expect('$block, $opts).call').to be_mapped_to_line_and_column(2, 2, **options)
+    expect('.$validate()').to be_mapped_to_line_and_column(3, 2, **options)
+    expect('.$after_call()').to be_mapped_to_line_and_column(5, 0, **options)
+  end
+
   it 'correctly map generated code to original positions' do
     fragments = [
       # It doesn't matter too much to keep these fragments updated in terms of generated code,

@@ -127,6 +127,18 @@ RSpec.describe Opal::Compiler do
       end
     end
 
+    it 'specializes tagged catch with zero or one plain block parameter' do
+      ['{ run }', '{ |tag| run(tag) }'].each do |body|
+        js = compiled("catch(key) #{body}")
+        expect(js).to include('$method === $builtins.$catch', 'return $block($arg0);')
+        expect(js.scan('self.$key()').size).to eq(1)
+        expect(js.scan('self.$run(').size).to eq(1)
+      end
+
+      js = compiled('catch { run }; catch(tag, &block); catch(tag) { |a, b| run }; using M; catch(tag) { run }')
+      expect(js).not_to include('$builtins')
+    end
+
     it 'leaves other block shapes and refined methods to ordinary dispatch' do
       js = compiled(<<~RUBY)
         a.each; a.map(&:price); a.map(1) { |v| v }; a.map { 1 }

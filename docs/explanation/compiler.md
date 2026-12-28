@@ -68,6 +68,11 @@ block can add or remove elements. The block is compiled once. Both the
 loop and the fallback use it with its original metadata. Blocks that need
 argument unpacking, such as `|first,|`, keep the usual `yield` behavior.
 
+`block: 0..1` accepts either no parameters or one plain parameter. The
+`catch` rule uses this for `catch(tag) { ... }`. It calls the block
+directly for a truthy tag. If the block throws, a replacement block
+rethrows the same exception inside `Kernel#catch`. This keeps tag matching
+and restoration of `$!` in corelib and runs the user's block only once.
 
 [parser]: https://github.com/opal/opal/tree/master/lib/opal/parser.rb
 [compiler]: https://github.com/opal/opal/tree/master/lib/opal/compiler.rb

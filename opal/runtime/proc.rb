@@ -105,23 +105,29 @@ module ::Opal
     }
   end
 
-  # handles yield for > 1 yielded arg
+  # Yield a list of arguments, including an empty or splatted list.
   def self.yieldX(block, args)
     %x{
       if (typeof(block) !== "function") {
         $raise(Opal.LocalJumpError, "no block given");
       }
 
-      if (Opal.block_length(block) > 1 && args.length === 1) {
-        if (args[0].$$is_array) {
-          args = args[0];
-        }
+      if (args.length === 1 && Opal.block_length(block) > 1 && args[0].$$is_array) {
+        args = args[0];
       }
 
       if (block.$$is_lambda && block.$$ret) {
         return call_lambda(block.apply.bind(block, null), args, block.$$ret);
       }
-      return block.apply(null, args);
+
+      // Dispatch on the final count, after destructuring a single array.
+      switch (args.length) {
+        case 0: return block.call(null);
+        case 1: return block.call(null, args[0]);
+        case 2: return block.call(null, args[0], args[1]);
+        case 3: return block.call(null, args[0], args[1], args[2]);
+        default: return block.apply(null, args);
+      }
     }
   end
 end

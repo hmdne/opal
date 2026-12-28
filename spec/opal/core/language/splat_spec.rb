@@ -31,6 +31,21 @@ describe 'Forwarding a rest parameter' do
   end
 end
 
+describe 'Yielding a splatted argument list' do
+  it 'uses the block parameters to decide whether to destructure a single array' do
+    receiver = Object.new
+    def receiver.forward(items)
+      yield(*items)
+    end
+
+    [[], [false], [nil, false], [1, 2, 3], [1, 2, 3, 4]].each do |items|
+      receiver.forward(items) { |*values| values }.should == items
+      receiver.forward([items]) { |value| value }.should equal(items)
+      receiver.forward([items]) { |a, b, c| [a, b, c] }.should == [items[0], items[1], items[2]]
+    end
+  end
+end
+
 describe 'A leading array splat' do
   it 'returns a mutable copy when to_a returns a frozen array' do
     source = [1, 2].freeze

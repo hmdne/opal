@@ -1170,15 +1170,14 @@ class ::Array < `Array`
       if (level === undefined || level === nil) {
         level = -1;
       } else {
-        level = $coerce_to(level, #{::Integer}, 'to_int');
+        if (!Number.isInteger(level)) level = #{::Opal.coerce_to!(`level`, ::Integer, :to_int)};
         if (level === 0) return destructive ? nil : arraySlice(array);
       }
 
       // Each stack entry holds the parent array and its next index.
-      // A finite depth bounds even cyclic inputs, so only track the
-      // active path for unlimited flattening.
-      var stack = [], result = [], changed = false, i = 0, item, ary,
-          path = level > 0 ? null : new Set([array]);
+      // Only unlimited flattening needs a cycle check. Allocate its
+      // path when we encounter the first nested array.
+      var stack = [], result = [], changed = false, i = 0, item, ary, path;
 
       while (true) {
         if (i >= array.length) {
@@ -1204,7 +1203,8 @@ class ::Array < `Array`
         }
 
         changed = true;
-        if (path) {
+        if (level < 0) {
+          if (!path) path = new Set([array]);
           if (path.has(ary)) {
             #{::Kernel.raise ::ArgumentError, 'tried to flatten recursive array'};
           }

@@ -28,6 +28,25 @@ describe 'Array#hash' do
 end
 
 describe 'Array#flatten' do
+  it 'checks a coerced depth before visiting elements' do
+    depth = Object.new
+    def depth.to_int
+      1.5
+    end
+    array = [[1], 2]
+    -> { array.flatten(depth) }.should raise_error(TypeError)
+    -> { array.flatten!(depth) }.should raise_error(TypeError)
+    array.should == [[1], 2]
+  end
+
+  it 'detects a cycle introduced by the first array conversion' do
+    item = Object.new
+    array = [1, item]
+    item.define_singleton_method(:to_ary) { array }
+    -> { array.flatten }.should raise_error(ArgumentError)
+    array.flatten(1).should == [1, 1, item]
+  end
+
   it 'allows cycles up to a finite depth and detects nested cycles without a limit' do
     a = [1]
     b = [2, a]

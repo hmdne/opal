@@ -345,6 +345,9 @@ end
 
   def valid_encoding?(str)
     %x{
+      // UTF-8 each_byte always emits valid bytes, replacing lone surrogates
+      // with U+FFFD. Strings retagged from other encodings still need decoding.
+      if (str.internal_encoding === self) return true;
       try { validating_decoder(self, 'utf-8').decode(new Uint8Array(str.$bytes())); }
       catch { return false; }
       return true;

@@ -397,36 +397,18 @@ class ::Array < `Array`
     }
 
     function $array_slice_index_length(self, index, length) {
-      var size = self.length,
-          exclude, from, to, result;
-
-      index = $coerce_to(index, Opal.Integer, 'to_int');
-
-      if (index < 0) {
-        index += size;
-
-        if (index < 0) {
-          return nil;
-        }
-      }
-
       if (length === undefined) {
-        if (index >= size || index < 0) {
-          return nil;
-        }
-
-        return self[index];
+        index = $coerce_to(index, Opal.Integer, 'to_int');
+        if (index < 0) index += self.length;
+        return index < 0 || index >= self.length ? nil : self[index];
       }
-      else {
-        length = $coerce_to(length, Opal.Integer, 'to_int');
 
-        if (length < 0 || index > size || index < 0) {
-          return nil;
-        }
+      if (!Number.isInteger(index)) index = $coerce_to(index, Opal.Integer, 'to_int');
+      if (!Number.isInteger(length)) length = $coerce_to(length, Opal.Integer, 'to_int');
 
-        result = arraySlice(self, index, index + length);
-      }
-      return result;
+      if (index < 0) index += self.length;
+      if (length < 0 || index < 0 || index > self.length) return nil;
+      return arraySlice(self, index, index + length);
     }
   }
 
@@ -439,10 +421,10 @@ class ::Array < `Array`
         return index < 0 ? nil : self[index];
       }
 
-      if (index.$$is_range) {
+      if (length === undefined && index.$$is_range) {
         return $array_slice_range(self, index);
       }
-      else if (index.$$is_arithmetic_seq) {
+      else if (length === undefined && index.$$is_arithmetic_seq) {
         return $array_slice_arithmetic_seq(self, index);
       }
       else {

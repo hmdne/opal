@@ -509,11 +509,12 @@ class ::String < `String`
 
         def hash
           %x{
-            var hash = $opal32_init(), i, length = self.length;
+            const string = self.valueOf();
+            var hash = $opal32_init(), i, length = string.length;
             hash = $opal32_add(hash, 0x5);
             hash = $opal32_add(hash, length);
             for (i = 0; i < length; i++) {
-              hash = $opal32_add(hash, self.charCodeAt(i));
+              hash = $opal32_add(hash, string.charCodeAt(i));
             }
             return hash;
           }

@@ -30,6 +30,14 @@ describe 'Encoding' do
   end
 end
 
+describe 'String#hash' do
+  it 'hashes the same code units for boxed and primitive strings' do
+    ["", "a\0b", "λ中🚲", `String.fromCharCode(0xd800)`].each do |text|
+      String.new(text).hash.should == text.hash
+    end
+  end
+end
+
 describe 'strip methods' do
   def strip_cases(before, after, method)
     before = before ? 1 : 0

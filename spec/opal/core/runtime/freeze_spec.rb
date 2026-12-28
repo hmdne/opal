@@ -136,7 +136,7 @@ describe 'Frozen instance variables' do
   end
 
   it 'leaves hidden, symbol and internal JavaScript fields writable' do
-    [['cache', false], [`Symbol('cache')`, true], ['$$cache', true]].each do |field, enumerable|
+    [['cache', false], [`Symbol('cache')`, true], [`Symbol('hidden')`, false], ['$$cache', true]].each do |field, enumerable|
       record = FreezeRecord.new
       `Object.defineProperty(#{record}, #{field}, { writable: true, enumerable: #{enumerable} })`
       record.freeze

@@ -24,7 +24,11 @@ module ::Opal
     // Class#allocate sets $$id first. Other runtime fields, symbols and
     // non-enumerable properties may need to stay writable after #freeze.
     function only_ivars(obj, keys) {
-      if (keys[0] !== '$$id' || keys.length !== Reflect.ownKeys(obj).length) return false;
+      if (keys[0] !== '$$id') return false;
+      // V8 can enumerate string keys and symbols separately faster than
+      // building the combined Reflect.ownKeys list for ordinary instances.
+      if (keys.length !== Object.getOwnPropertyNames(obj).length ||
+          Object.getOwnPropertySymbols(obj).length !== 0) return false;
       for (var i = 1; i < keys.length; i++) {
         if (keys[i][0] === '$') return false;
       }

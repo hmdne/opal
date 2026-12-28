@@ -102,8 +102,17 @@
     }
 
     size = Math.max(end - start, 0);
-    result = new Array(size);
 
+    // Keep short slices packed, including copies of the arguments object.
+    switch (size) {
+      case 0: return [];
+      case 1: return [list[start]];
+      case 2: return [list[start], list[start + 1]];
+      case 3: return [list[start], list[start + 1], list[start + 2]];
+      case 4: return [list[start], list[start + 1], list[start + 2], list[start + 3]];
+    }
+
+    result = new Array(size);
     for (i = 0; i < size; i++) {
       result[i] = list[start + i];
     }

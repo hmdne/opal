@@ -433,8 +433,10 @@ class ::Array < `Array`
   def [](index, length = undefined)
     %x{
       if (length === undefined && Number.isInteger(index)) {
-        if (index < 0) index += self.length;
-        return index >= 0 && index < self.length ? self[index] : nil;
+        if (index >= 0) return index < self.length ? self[index] : nil;
+
+        index += self.length;
+        return index < 0 ? nil : self[index];
       }
 
       if (index.$$is_range) {

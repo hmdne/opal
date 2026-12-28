@@ -1189,7 +1189,7 @@ class ::Array < `Array`
         return self.length === 0 ? nil : self[0];
       }
 
-      count = $coerce_to(count, #{::Integer}, 'to_int');
+      if (!Number.isInteger(count)) count = $coerce_to(count, #{::Integer}, 'to_int');
 
       if (count < 0) {
         #{::Kernel.raise ::ArgumentError, 'negative array size'};
@@ -1558,7 +1558,7 @@ class ::Array < `Array`
         return self.length === 0 ? nil : self[self.length - 1];
       }
 
-      count = $coerce_to(count, #{::Integer}, 'to_int');
+      if (!Number.isInteger(count)) count = $coerce_to(count, #{::Integer}, 'to_int');
 
       if (count < 0) {
         #{::Kernel.raise ::ArgumentError, 'negative array size'};
@@ -1699,7 +1699,7 @@ class ::Array < `Array`
       return `self.pop()`
     end
 
-    count = `$coerce_to(count, #{::Integer}, 'to_int')`
+    count = `$coerce_to(count, #{::Integer}, 'to_int')` unless `Number.isInteger(count)`
 
     if `count < 0`
       ::Kernel.raise ::ArgumentError, 'negative array size'
@@ -2101,7 +2101,7 @@ class ::Array < `Array`
       return `shiftNoArg(self)`
     end
 
-    count = `$coerce_to(count, #{::Integer}, 'to_int')`
+    count = `$coerce_to(count, #{::Integer}, 'to_int')` unless `Number.isInteger(count)`
 
     if `count < 0`
       ::Kernel.raise ::ArgumentError, 'negative array size'

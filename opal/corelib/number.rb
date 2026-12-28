@@ -239,13 +239,13 @@ class ::Number < ::Numeric
   end
 
   def <<(count)
-    count = ::Opal.coerce_to! count, ::Integer, :to_int
+    count = ::Opal.coerce_to!(count, ::Integer, :to_int) unless `Number.isInteger(count)`
 
     `#{count} > 0 ? self << #{count} : self >> -#{count}`
   end
 
   def >>(count)
-    count = ::Opal.coerce_to! count, ::Integer, :to_int
+    count = ::Opal.coerce_to!(count, ::Integer, :to_int) unless `Number.isInteger(count)`
 
     `#{count} > 0 ? self >> #{count} : self << -#{count}`
   end

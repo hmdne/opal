@@ -40,6 +40,56 @@ describe 'super without explicit argument' do
 end
 
 describe 'cached super lookup' do
+  it 'refreshes all targets when a shared module calls super on alternating classes' do
+    wrapper = Module.new do
+      def value = [:wrapped, super]
+    end
+    left = Class.new do
+      def value = :left
+      prepend wrapper
+    end
+    right = Class.new do
+      def value = :right
+      prepend wrapper
+    end
+    a = left.new
+    b = right.new
+
+    2.times do
+      a.value.should == [:wrapped, :left]
+      b.value.should == [:wrapped, :right]
+    end
+    left.define_method(:value) { :changed }
+    b.value.should == [:wrapped, :right]
+    a.value.should == [:wrapped, :changed]
+  end
+
+  it 'distinguishes singleton ancestors and invalidates targets after inclusion' do
+    wrapper = Module.new do
+      def value = super
+    end
+    base = Class.new do
+      def value = :base
+    end
+    other = Module.new do
+      def value = :other
+    end
+    child = Class.new(base)
+    added = Module.new do
+      def value = :added
+    end
+    a = child.new.extend(wrapper)
+    b = child.new.extend(other).extend(wrapper)
+
+    2.times do
+      a.value.should == :base
+      b.value.should == :other
+    end
+    child.include(added)
+    b.value.should == :other
+    a.value.should == :added
+  end
+
   it 'observes new, replaced and removed methods on an intermediate class' do
     base = Class.new do
       def value = :base

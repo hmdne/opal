@@ -1,7 +1,7 @@
 # backtick_javascript: true
 # use_strict: true
 # opal_runtime_mode: true
-# helpers: deny_frozen_access, prop, has_own, jsid, raise, ancestors, get_ancestors
+# helpers: deny_frozen_access, prop, has_own, jsid, raise, ancestors
 
 module ::Opal
   # Method creation/deletion
@@ -400,8 +400,8 @@ module ::Opal
   # ----------
 
   %x{
-    function lookup_super(obj, mid, owner) {
-      var ancestors = $get_ancestors(obj), jsid = $jsid(mid), start = 0, i;
+    function lookup_super(klass, mid, owner) {
+      var ancestors = $ancestors(klass), jsid = $jsid(mid), start = 0, i;
       for (i = 0; i < ancestors.length; i++) {
         var ancestor = ancestors[i];
         if (ancestor === owner || ancestor.$$cloned_from.indexOf(owner) !== -1) {
@@ -416,6 +416,23 @@ module ::Opal
         if (proto.hasOwnProperty(jsid)) return proto[jsid];
       }
     }
+
+    // A mixin can call super on alternating classes. Keep the last target
+    // inline and remember the others without retaining their classes.
+    function switch_super_class(cache, klass, owner) {
+      if (!cache.targets) {
+        cache.targets = new WeakMap();
+        if (cache.body) cache.targets.set(cache.klass, cache.body);
+      }
+
+      var body = cache.targets.get(klass);
+      if (!body) {
+        body = lookup_super(klass, cache.mid, owner);
+        if (body) cache.targets.set(klass, body);
+      }
+      cache.klass = klass;
+      cache.body = body;
+    }
   }
 
   # Super dispatcher
@@ -427,14 +444,14 @@ module ::Opal
       // Include the name because define_method can reuse a proc. Changes to
       // the ancestor chain and to the methods on it invalidate independently.
       if (!cache || cache.ancestors !== Opal.const_cache_version ||
-          cache.methods !== method_version || cache.klass !== klass || cache.mid !== mid) {
-        var body = lookup_super(obj, mid, current_func.$$owner);
-        if (!cache) current_func.$$super_cache = cache = {};
-        cache.ancestors = Opal.const_cache_version;
-        cache.methods = method_version;
-        cache.klass = klass;
-        cache.mid = mid;
-        cache.body = body;
+          cache.methods !== method_version || cache.mid !== mid) {
+        current_func.$$super_cache = cache = {
+          ancestors: Opal.const_cache_version, methods: method_version, mid: mid,
+          klass: klass, body: lookup_super(klass, mid, current_func.$$owner), targets: null
+        };
+      }
+      else if (cache.klass !== klass) {
+        switch_super_class(cache, klass, current_func.$$owner);
       }
 
       var super_method = cache.body;

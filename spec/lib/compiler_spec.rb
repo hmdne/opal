@@ -16,9 +16,20 @@ RSpec.describe Opal::Compiler do
   end
 
   describe 'default values' do
-    it 'initializes missing variables and block arguments with one reference' do
+    it 'defaults missing variables and block arguments without storing on the receiver' do
       js = compiled('@rate; $total; proc { |item| item }')
-      expect(js).to include('self.rate ??= nil', '$gvars.total ??= nil', 'item ??= nil')
+      expect(js).to include('(self.rate ?? nil)', '$gvars.total ??= nil', 'item ??= nil')
+      expect(js).not_to include('self.rate ??=')
+    end
+
+    it 'keeps prototype defaults for methods defined directly in a class' do
+      js = compiled('class Item; def rate; @rate.to_i; end; end')
+      expect(js).to include('$proto.rate = nil', 'return self.rate')
+    end
+
+    it 'keeps interpolated instance variables assignable in JavaScript' do
+      js = compiled('`#{@rate} = #@total = 1`', backtick_javascript: true)
+      expect(js).to include('self.rate = self.total = 1')
     end
 
     it 'keeps optional argument defaults lazy, including before a required argument' do

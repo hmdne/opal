@@ -78,7 +78,10 @@ module Opal
           scope.self if value.include? 'self'
           push Fragment.new(value, scope, child)
         when :begin, :gvar, :ivar, :nil
-          push expr(child)
+          # JavaScript can assign to a directly interpolated #@var or #{@var}.
+          ref = child
+          ref = ref.children.first while ref.type == :begin && ref.children.size == 1
+          push ref.type == :ivar ? process(ref, :js_ref) : expr(child)
         else
           raise "Unsupported xstr part: #{child.type}"
         end

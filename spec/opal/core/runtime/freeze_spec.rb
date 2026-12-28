@@ -1,7 +1,18 @@
 # backtick_javascript: true
 
 describe 'Frozen instance variables' do
+  module OptionalFields
+    def optional
+      @optional &&= 42
+    end
+
+    def optional_defined
+      defined?(@optional)
+    end
+  end
+
   class FreezeRecord
+    include OptionalFields
     attr_reader :value
 
     def initialize
@@ -23,6 +34,25 @@ describe 'Frozen instance variables' do
     def replace
       @value &&= yield
     end
+  end
+
+  it 'reads absent variables in modules and blocks without defining them' do
+    record = FreezeRecord.new
+    record.optional.should == nil
+    record.optional_defined.should == nil
+    record.instance_variable_defined?(:@optional).should == false
+    record.instance_eval { @missing }.should == nil
+    record.instance_variable_defined?(:@missing).should == false
+    record.freeze.optional.should == nil
+    record.instance_eval { @missing }.should == nil
+  end
+
+  it 'distinguishes an explicit nil from an absent variable' do
+    record = FreezeRecord.new
+    record.instance_variable_set(:@optional, nil)
+    record.optional_defined.should == 'instance-variable'
+    record.remove_instance_variable(:@optional)
+    record.optional_defined.should == nil
   end
 
   it 'short-circuits logical assignments without writing to a frozen receiver' do

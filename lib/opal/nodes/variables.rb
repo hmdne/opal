@@ -69,8 +69,13 @@ module Opal
 
       def compile
         name = property(var_name)
-        add_ivar name
-        push "#{scope.self}#{name}"
+        if scope.def_in_class? || @level == :js_ref
+          add_ivar name
+          push "#{scope.self}#{name}"
+        else
+          # A read must not create an instance variable on the receiver.
+          push "(#{scope.self}#{name} ?? nil)"
+        end
       end
     end
 

@@ -35,9 +35,11 @@ module Opal
       # Produces `lhs = lhs || rhs`
       LocalVariableHandler = GET_SET[:lvar, :lvasgn]
 
-      # Takes    `@lhs ||= rhs`
-      # Produces `@lhs = @lhs || rhs`
-      InstanceVariableHandler = GET_SET[:ivar, :ivasgn]
+      # @lhs ||= rhs  ->  @lhs || @lhs = rhs
+      # A short-circuit must not attempt a write, even on a frozen receiver.
+      InstanceVariableHandler = ->(lhs, rhs, root_type) {
+        s(root_type, lhs.updated(:ivar), lhs.updated(nil, [*lhs, rhs]))
+      }
 
       # Takes    `LHS ||= rhs`
       # Produces `LHS = defined?(LHS) ? (LHS || rhs) : rhs`

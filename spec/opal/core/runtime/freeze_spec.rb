@@ -15,6 +15,34 @@ describe 'Frozen instance variables' do
     def add_field
       @other = yield
     end
+
+    def fetch
+      @value ||= yield
+    end
+
+    def replace
+      @value &&= yield
+    end
+  end
+
+  it 'short-circuits logical assignments without writing to a frozen receiver' do
+    record = FreezeRecord.new
+    record.update { 0 }
+    record.freeze.fetch.should == 0
+
+    record = FreezeRecord.new
+    record.update { false }
+    record.freeze.replace.should == false
+  end
+
+  it 'evaluates the right side before rejecting a logical assignment that must write' do
+    calls = 0
+    record = FreezeRecord.new.freeze
+    -> { record.replace { calls += 1 } }.should raise_error(FrozenError)
+    record = FreezeRecord.new
+    record.update { nil }
+    -> { record.freeze.fetch { calls += 1 } }.should raise_error(FrozenError)
+    calls.should == 2
   end
 
   it 'raises after evaluating the RHS even when it freezes the receiver' do

@@ -17,8 +17,8 @@ RSpec.describe Opal::Rewriters::LogicalOperatorAssignment do
     end
 
     context 'instance variable' do
-      include_examples 'it rewrites source-to-source', '@a ||= 1', '@a = @a || 1'
-      include_examples 'it rewrites source-to-source', '@a &&= 1', '@a = @a && 1'
+      include_examples 'it rewrites source-to-source', '@a ||= 1', '@a || @a = 1'
+      include_examples 'it rewrites source-to-source', '@a &&= 1', '@a && @a = 1'
     end
 
     context 'constant' do

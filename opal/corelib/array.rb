@@ -517,8 +517,8 @@ class ::Array < `Array`
 
         var old;
 
-        index  = $coerce_to(index, #{::Integer}, 'to_int');
-        length = $coerce_to(length, #{::Integer}, 'to_int');
+        if (!Number.isInteger(index)) index = $coerce_to(index, #{::Integer}, 'to_int');
+        if (!Number.isInteger(length)) length = $coerce_to(length, #{::Integer}, 'to_int');
 
         if (index < 0) {
           old    = index;
@@ -543,8 +543,9 @@ class ::Array < `Array`
           self[index] = value;
         }
         else if (data.length === 0 && index <= self.length && index + length >= self.length) {
-          // Deleting a suffix needs neither a splice argument list nor a copy of the removed items.
-          self.length = index;
+          // A single pop avoids a generic length write. Truncate longer suffixes in one step.
+          if (index === self.length - 1) self.pop();
+          else self.length = index;
         }
         else {
           self.splice.apply(self, [index, length].concat(data));

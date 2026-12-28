@@ -479,6 +479,7 @@ module ::Opal
       else if (typeof(blockopts) === 'object') {
         Object.assign(block, blockopts);
       }
+      return block;
     }
   end
 

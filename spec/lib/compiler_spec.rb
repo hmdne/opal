@@ -160,9 +160,17 @@ RSpec.describe Opal::Compiler do
         js = compiled("items.#{method} { |item| item.price }")
         expect(js).to include("$method === $builtins.$#{method} && Array.isArray($recv)",
                               '$block($recv[i])', 'return $with_block($method')
+        expect(js).not_to include('$opts', '$apply_blockopts')
         expect(js.scan('self.$items()').size).to eq(1)
         expect(js.scan('item.$price()').size).to eq(1)
       end
+    end
+
+    it 'applies block metadata once before either guarded path can use it' do
+      js = compiled('items.map { |item| price(item) }', enable_source_location: true)
+      expect(js).to include('$apply_blockopts(function', '{$$s: self, $$source_location:')
+      expect(js.scan('$apply_blockopts(').size).to eq(1)
+      expect(js).not_to include('$opts')
     end
 
     it 'specializes tagged catch with zero or one plain block parameter' do

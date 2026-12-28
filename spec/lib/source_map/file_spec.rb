@@ -76,7 +76,7 @@ RSpec.describe Opal::SourceMap::File do
     expect('$block($arg0)').to be_mapped_to_line_and_column(2, 2, **options)
     expect('$arg0);').to be_mapped_to_line_and_column(1, 2, **options)
     expect('throw error').to be_mapped_to_line_and_column(0, 0, **options)
-    expect('$block, $opts).call').to be_mapped_to_line_and_column(2, 2, **options)
+    expect('$block).call').to be_mapped_to_line_and_column(2, 2, **options)
     expect('.$validate()').to be_mapped_to_line_and_column(3, 2, **options)
     expect('.$after_call()').to be_mapped_to_line_and_column(5, 0, **options)
   end

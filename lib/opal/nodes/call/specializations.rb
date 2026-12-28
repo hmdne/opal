@@ -101,13 +101,12 @@ module Opal
         push dce_use(meth)
         args = arglist.children.map.with_index { |arg, i| compiler.fragment("$arg#{i}", scope, arg) }
         if iter
-          helper :apply_blockopts
           helper :with_block
           block = compiler.fragment('$block', scope, iter)
         end
 
         params = ['$recv', *args.map(&:code)]
-        params.push('$block', '$opts') if block
+        params << '$block' if block
         push "((#{params.join(', ')}) => {"
         indent do
           line 'const $method = ', receiver_reference, "#{method_jsid};"
@@ -117,7 +116,7 @@ module Opal
         line '})('
         compile_receiver
         push ', ', expr(arglist) unless args.empty?
-        compile_block_pass
+        push ', ', process(iter, :block) if block
         push ')'
       end
 
@@ -126,16 +125,13 @@ module Opal
         condition += " && #{rule.guard}" if rule.guard
 
         line "if (#{condition}) {"
-        indent do
-          line '$apply_blockopts(', block, ', $opts);' if block
-          instance_exec(*args, *block, &rule.body)
-        end
+        indent { instance_exec(*args, *block, &rule.body) }
         line '}'
       end
 
       def compile_fallback(args, block)
         if block
-          line "return $with_block($method, '$#{meth}', ", block, ', $opts).call(', *forwarded(args), ');'
+          line "return $with_block($method, '$#{meth}', ", block, ').call(', *forwarded(args), ');'
         else
           line 'return $method.call(', *forwarded(args), ');'
         end

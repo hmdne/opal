@@ -44,20 +44,31 @@ module Opal
           blockopts["$$has_trailing_comma_in_args"] = "true"
         end
 
-        unless plain_js_function?
-          if blockopts.keys == ["$$arity"]
-            push ", #{arity}"
-          elsif blockopts.keys == ["$$s"]
-            # Capture self directly instead of building a one-property options hash.
-            helper :capture
-            wrap "$capture(#{blockopts['$$s']}, ", ')'
-          elsif !blockopts.empty?
-            push ', {', blockopts.map { |k, v| "#{k}: #{v}" }.join(', '), '}'
-          end
-        end
+        compile_blockopts(blockopts) unless plain_js_function? || blockopts.empty?
 
         scope.nesting if @define_nesting
         scope.relative_access if @define_relative_access
+      end
+
+      def compile_blockopts(blockopts)
+        if blockopts.keys == ["$$s"]
+          helper :capture
+          wrap "$capture(#{blockopts['$$s']}, ", ')'
+          return
+        end
+
+        if blockopts.keys == ["$$arity"]
+          push ", #{arity}"
+        else
+          push ', {', blockopts.map { |k, v| "#{k}: #{v}" }.join(', '), '}'
+        end
+
+        # A guarded call takes one ready-to-call block. Other callers accept
+        # the function and options as separate arguments.
+        if @level == :block
+          helper :apply_blockopts
+          wrap '$apply_blockopts(', ')'
+        end
       end
 
       def plain_js_function?

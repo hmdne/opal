@@ -76,8 +76,11 @@ module ::Opal
       if (array === null) {
         result.push(value);
       } else {
-        for (var i = 0, length = array.length; i < length; i++) {
-          result.push(array[i]);
+        var offset = result.length, length = array.length;
+        // An indexed write past the last array index would silently add a property.
+        if (offset + length > 0xffffffff) throw new RangeError("Invalid array length");
+        for (var i = 0; i < length; i++) {
+          result[offset + i] = array[i];
         }
       }
       return result;

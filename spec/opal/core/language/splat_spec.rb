@@ -1,3 +1,5 @@
+# backtick_javascript: true
+
 describe 'Forwarding a rest parameter' do
   it 'gives the callee its own rest array and preserves the original through method_missing' do
     receiver = Object.new
@@ -95,6 +97,22 @@ describe 'A splat in multiple assignment' do
 end
 
 describe 'A splat after other elements' do
+  it 'preserves empty splats and nested elements across successive appends' do
+    item = [1, 2]
+    source = [false, nil, item]
+    result = [0, *source, *[], *source, 3]
+    result.should == [0, false, nil, item, false, nil, item, 3]
+    result[6].should equal(item)
+  end
+
+  it 'raises the native error when the prefix and splat exceed the array length limit' do
+    prefix = []
+    `prefix.length = 0xfffffffe`
+    -> { `Opal.append_splat(prefix, [1, 2])`; nil }.should raise_error(Exception) { |error|
+      `error instanceof RangeError`.should == true
+    }
+  end
+
   it 'copies the elements before evaluating the next argument' do
     source = [1, 2]
     value = Object.new

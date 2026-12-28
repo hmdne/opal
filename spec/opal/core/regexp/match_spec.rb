@@ -1,6 +1,18 @@
 # backtick_javascript: true
 
 describe 'Regexp#match' do
+  it 'coerces each non-string once and keeps the match across match? calls' do
+    object = mock('text')
+    object.should_receive(:to_str).twice.and_return('abc')
+    match = /b/.match(object) { |m| m }
+    match[0].should == 'b'
+    /z/.match?(object).should == false
+    /a/.match?('abc').should == true
+    $~.should equal(match)
+    /z/.match('abc').should be_nil
+    $~.should be_nil
+  end
+
   describe 'when pos is not specified' do
     it 'calls .exec only once on the current object' do
       regexp = /test/

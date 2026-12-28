@@ -184,7 +184,8 @@ class ::Regexp < `RegExp`
 
       if (pos === undefined) {
         if (string === nil) return #{$~ = nil};
-        var m = self.exec($coerce_to(string, #{::String}, 'to_str'));
+        if (typeof string !== 'string') string = $coerce_to(string, #{::String}, 'to_str');
+        var m = self.exec(string);
         if (m) {
           #{$~ = ::MatchData.new(`self`, `m`)};
           return block === nil ? #{$~} : #{yield $~};
@@ -232,7 +233,9 @@ class ::Regexp < `RegExp`
       }
 
       if (pos === undefined) {
-        return string === nil ? false : self.test($coerce_to(string, #{::String}, 'to_str'));
+        if (string === nil) return false;
+        if (typeof string !== 'string') string = $coerce_to(string, #{::String}, 'to_str');
+        return self.test(string);
       }
 
       pos = $coerce_to(pos, #{::Integer}, 'to_int');

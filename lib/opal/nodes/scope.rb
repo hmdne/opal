@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'opal/nodes/base'
+require 'opal/nodes/local_types'
 
 module Opal
   module Nodes
@@ -62,6 +63,13 @@ module Opal
           yield self
           compiler.scope = @parent
         end
+      end
+
+      def local_type(node)
+        return unless (def? || top?) && !compiler.eval? && !compiler.irb?
+
+        @local_types ||= LocalTypes.new(sexp.children.last)
+        @local_types[node]
       end
 
       # Returns true if this scope is a class/module body scope

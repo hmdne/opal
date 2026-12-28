@@ -389,12 +389,48 @@ RSpec.describe Opal::Compiler do
     end
   end
 
+  describe 'local type propagation' do
+    it 'keeps numeric facts across loop iterations and agreeing branches' do
+      js = compiled(<<~RUBY)
+        def count(flag)
+          i = 0
+          sum = flag ? 1 : 2.5
+          while i < 10
+            sum += i * 2
+            i += 1
+          end
+          sum
+        end
+      RUBY
+      expect(js).to include('while ((i < 10))', 'sum = (sum + (i * 2))', 'i = (i + 1)')
+      expect(js).not_to include('$rb_', 'Opal.add_stubs')
+    end
+
+    it 'tracks each read separately and forgets conflicting branch assignments' do
+      js = compiled('n = 1; m = n + 2; n = other if flag; n + 2')
+      expect(js).to include('m = (n + 2)', '$rb_plus(n, 2)')
+    end
+
+    it 'revisits loop reads when a type change takes several iterations to reach them' do
+      js = compiled('x = 0; y = 1; while x < 5; x = y; y = other; end; x + 1')
+      expect(js).to include('$truthy($rb_lt(x, 5))', '$rb_plus(x, 1)')
+    end
+
+    it 'keeps dispatch for captured, dynamically bound and refined variables' do
+      ['f { n = other }', 'binding', 'eval(code)'].each do |change|
+        expect_compiled("n = 1; #{change}; n + 2").to include('$rb_plus(n, 2)')
+      end
+      expect_compiled('using Mod; n = 1; n + 2').to include('$refined_send(')
+      expect_compiled('n = 1; n + 2', inline_operators: false).to include("n['$+'](2)")
+    end
+  end
+
   describe 'truthy check' do
     context 'no parentheses' do
       context 'with operators' do
         it 'excludes nil check for primitives' do
-          expect_compiled('foo = 42 if 2 > 3').to include('if ($rb_gt(2, 3))')
-          expect_compiled('foo = 42 if 2.5 > 3.5').to include('if ($rb_gt(2.5, 3.5))')
+          expect_compiled('foo = 42 if 2 > 3').to include('if ((2 > 3))')
+          expect_compiled('foo = 42 if 2.5 > 3.5').to include('if ((2.5 > 3.5))')
           expect_compiled('foo = 42 if true > false').to include('if ($rb_gt(true, false))')
         end
 
@@ -402,8 +438,9 @@ RSpec.describe Opal::Compiler do
           expect_compiled('foo = 42 if "test" > "bar"').to include('if ($truthy($rb_gt("test", "bar")))')
         end
 
-        it 'adds nil check for lvars' do
-          expect_compiled("bar = 4\nfoo = 42 if bar > 5").to include('if ($truthy($rb_gt(bar, 5)))')
+        it 'adds a nil check only for comparisons with unknown locals' do
+          expect_compiled("bar = 4\nfoo = 42 if bar > 5").to include('if ((bar > 5))')
+          expect_compiled("bar = get\nfoo = 42 if bar > 5").to include('if ($truthy($rb_gt(bar, 5)))')
         end
 
         it 'adds nil check for constants' do
@@ -471,7 +508,7 @@ RSpec.describe Opal::Compiler do
         end
 
         it 'adds nil check for lvars' do
-          expect_compiled("bar = 4\nfoo = 42 if (bar > 5)").to include('if ($truthy($rb_gt(bar, 5))')
+          expect_compiled("bar = get\nfoo = 42 if (bar > 5)").to include('if ($truthy($rb_gt(bar, 5))')
         end
 
         it 'converts == expressions to $eqeq checks' do

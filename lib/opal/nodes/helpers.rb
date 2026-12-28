@@ -52,10 +52,31 @@ module Opal
         [fragment('$truthy('), expr(sexp), fragment(')')]
       end
 
+      def known_number?(node)
+        return false unless node
+
+        case node.type
+        when :int, :float then true
+        when :lvar then scope.local_type(node) == :number
+        when :begin then node.children.size == 1 && known_number?(node.children.first)
+        when :send
+          %i[+ - * /].include?(node.children[1]) && numeric_operands?(node)
+        end
+      end
+
+      def numeric_operands?(call)
+        left, _, right = *call
+        call.children.size == 3 && known_number?(right) && known_number?(left)
+      end
+
       def js_truthy_optimize(sexp)
         case sexp.type
         when :send
           receiver, mid, *args = *sexp
+          if %i[< <= > >=].include?(mid) && compiler.inline_operators? &&
+             scope.collect_refinements_temps.empty? && numeric_operands?(sexp)
+            return expr(sexp)
+          end
           receiver_handler_class = receiver && compiler.handlers[receiver.type]
 
           # Only operator calls on the truthy_optimize? node classes should be optimized.

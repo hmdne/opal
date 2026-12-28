@@ -271,6 +271,11 @@ module Opal
           if invoke_using_refinement?
             compile_default.call
           elsif compiler.inline_operators?
+            if numeric_operands?(sexp)
+              push '(', expr(recvr), " #{operator} ", expr(arglist), ')'
+              next
+            end
+
             compiler.record_method_call operator
             helper :"rb_#{name}"
             lhs, rhs = expr(recvr), expr(arglist)

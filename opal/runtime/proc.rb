@@ -17,6 +17,14 @@ module ::Opal
     }
   }
 
+  # instance_eval and instance_exec temporarily clear $$s to rebind self.
+  def self.capture(receiver, block)
+    %x{
+      block.$$s = receiver;
+      return block;
+    }
+  end
+
   def self.lambda(block, blockopts)
     %x{
       block.$$is_lambda = true;

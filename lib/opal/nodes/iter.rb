@@ -47,6 +47,10 @@ module Opal
         unless plain_js_function?
           if blockopts.keys == ["$$arity"]
             push ", #{arity}"
+          elsif blockopts.keys == ["$$s"]
+            # Capture self directly instead of building a one-property options hash.
+            helper :capture
+            wrap "$capture(#{blockopts['$$s']}, ", ')'
           elsif !blockopts.empty?
             push ', {', blockopts.map { |k, v| "#{k}: #{v}" }.join(', '), '}'
           end
@@ -76,7 +80,7 @@ module Opal
             body_code = stmt(returned_body)
 
             if @define_self && !plain_js_function?
-              add_temp "self = #{identity}.$$s == null ? this : #{identity}.$$s"
+              add_temp "self = #{identity}.$$s ?? this"
             end
 
             to_vars = scope.to_vars

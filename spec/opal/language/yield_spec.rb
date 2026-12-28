@@ -18,6 +18,14 @@ describe "The yield call" do
     @y = fixture.new
   end
 
+  it "keeps a false receiver across yields and temporary rebinding" do
+    block = false.instance_exec { proc { ScratchPad << self } }
+    @y.single(&block)
+    @y.instance_exec(&block)
+    block.call
+    ScratchPad.recorded.should == [false, false, @y, false]
+  end
+
   describe "taking a single argument" do
     it "can yield to a lambda with return" do
       lambda = -> i {

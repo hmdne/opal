@@ -137,6 +137,13 @@ RSpec.describe Opal::Compiler do
     expect(js).not_to include('$send(')
   end
 
+  it 'captures self directly when a block needs no other metadata' do
+    js = compiled('items.each { |item| price(item) }')
+    expect(js).to include('$capture(self, function', '.$$s ?? this')
+    expect(js).not_to include('{$$s: self')
+    expect_compiled('call { self }', enable_source_location: true).to include('{$$s: self, $$source_location:')
+  end
+
   it 'uses send when evaluating arguments or converting an explicit block' do
     expect_compiled('a(a {}) { 1 }').to include("$send(self, 'a', [")
     expect_compiled('items.each(&block)').to include("$send(self.$items(), 'each', []")

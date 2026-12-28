@@ -1,4 +1,16 @@
 describe 'Array#[]= with an empty replacement' do
+  it 'coerces an empty insertion and pads up to the start even for a zero count' do
+    array = [1, 2]
+    replacement = mock('replacement')
+    replacement.should_receive(:to_ary).once.and_return([])
+    array.send(:[]=, 1, 0, replacement).should equal(replacement)
+    array.should == [1, 2]
+    array[4, 0] = []
+    array.should == [1, 2, nil, nil]
+    array.freeze
+    -> { array[1, 0] = [] }.should raise_error(FrozenError)
+  end
+
   it 'truncates a suffix and returns the original replacement' do
     array = [1, 2, 3, 4]
     empty = []

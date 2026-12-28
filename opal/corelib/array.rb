@@ -527,9 +527,12 @@ class ::Array < `Array`
         if (extra === undefined) {
           self[index] = value;
         }
-        else if (data.length === 0 && index <= self.length && index + length >= self.length) {
+        else if (data.length === 0) {
+          // Even an empty insertion can require padding above.
+          if (length === 0 || index >= self.length) return value;
           // A single pop avoids a generic length write. Truncate longer suffixes in one step.
-          if (index === self.length - 1) self.pop();
+          if (index + length < self.length) self.splice(index, length);
+          else if (index === self.length - 1) self.pop();
           else self.length = index;
         }
         else {

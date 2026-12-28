@@ -52,6 +52,10 @@ module Opal
         [fragment('$truthy('), expr(sexp), fragment(')')]
       end
 
+      def known_array?(node)
+        node.type == :array || (node.type == :lvar && scope.local_type(node) == :array)
+      end
+
       def known_number?(node)
         return false unless node
 

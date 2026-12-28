@@ -15,6 +15,10 @@ module Opal
           if rhs.type == :array
             compile_array(array)
             push ", #{array}" unless stmt?
+          elsif known_array?(rhs)
+            push "#{array} = ", expr(rhs)
+            compile_masgn(lhs.children, array)
+            push ", #{array}" unless stmt?
           elsif stmt?
             helper :to_ary
             push "#{array} = $to_ary(", expr(rhs), ')'
@@ -37,8 +41,13 @@ module Opal
       def compile_array(array)
         items = rhs.children
         if stmt? && items.size == 1 && items.first.type == :splat && local_targets?
-          helper :splat
-          push "#{array} = $splat(", recv(items.first.children.first), ')'
+          value = items.first.children.first
+          if known_array?(value)
+            push "#{array} = ", expr(value)
+          else
+            helper :splat
+            push "#{array} = $splat(", recv(value), ')'
+          end
         else
           push "#{array} = ", expr(rhs)
         end

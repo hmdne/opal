@@ -1,3 +1,36 @@
+describe 'Forwarding a rest parameter' do
+  it 'gives the callee its own rest array and preserves the original through method_missing' do
+    receiver = Object.new
+    def receiver.method_missing(name, *values)
+      [name, values.clear]
+    end
+
+    def receiver.forward(*items)
+      [missing(*items), items]
+    end
+
+    receiver.forward(1, false, nil).should == [[:missing, []], [1, false, nil]]
+  end
+
+  it 'copies the arguments before evaluating a block pass' do
+    receiver = Object.new
+    def receiver.clear_and_return_block(items)
+      items.clear
+      proc { |*values| values }
+    end
+
+    def receiver.forward(*items)
+      yield_values(*items, &clear_and_return_block(items))
+    end
+
+    def receiver.yield_values(*values)
+      yield(*values)
+    end
+
+    receiver.forward(1, 2).should == [1, 2]
+  end
+end
+
 describe 'A leading array splat' do
   it 'returns a mutable copy when to_a returns a frozen array' do
     source = [1, 2].freeze

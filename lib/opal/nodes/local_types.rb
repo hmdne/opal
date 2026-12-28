@@ -5,11 +5,16 @@ module Opal
     # Facts about individual reads, not variable names. An assignment can
     # change the representation of a local partway through a method.
     class LocalTypes
-      def initialize(body)
+      def initialize(body, args = nil)
         @reads = {}.compare_by_identity
+        locals = {}
+        args&.children&.each do |arg|
+          name, kind = *arg
+          locals[name] = :array if arg.type == :fake_arg && kind == :rest
+        end
         # A binding, inline JS or an unmodelled write can invalidate even
         # earlier reads (for example via a callback on a loop back edge).
-        visit(body, {})
+        visit(body, locals)
         @reads.clear if @unsupported
       end
 
@@ -25,6 +30,27 @@ module Opal
         case node.type
         when :int, :float
           :number
+        when :array
+          node.children.each { |child| visit(child, locals) }
+          :array
+        when :splat
+          visit(node.children.first, locals)
+          nil
+        when :prepare_post_args
+          nil
+        when :extract_restarg
+          locals[node.children.first] = :array
+        when :extract_post_arg
+          locals[node.children.first] = nil
+        when :masgn
+          lhs, rhs = *node
+          type = visit(rhs, locals)
+          # A nested target or a setter can run arbitrary code between reads.
+          lhs.children.each do |target|
+            @unsupported = true unless target.type == :lvasgn
+            locals.delete(target.children.first)
+          end
+          type
         when :lvar
           @reads[node] = locals[node.children.first]
         when :lvasgn

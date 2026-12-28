@@ -390,6 +390,29 @@ RSpec.describe Opal::Compiler do
   end
 
   describe 'local type propagation' do
+    it 'forwards a single known array without making an argument copy' do
+      js = compiled(<<~RUBY)
+        def direct(*items); sink(*items); end
+        def middle(first, *items, last); copy = items; sink(*copy); end
+        def literal(flag); list = flag ? [1] : []; sink(*list); end
+      RUBY
+      expect(js).to include("$send(self, 'sink', items)", "$send(self, 'sink', copy)", "$send(self, 'sink', list)")
+      expect(js).not_to include('$to_a')
+    end
+
+    it 'keeps the argument snapshot when a later expression could change it' do
+      expect_compiled('def f(*xs); g(*xs, xs.clear); end').to include('$to_a(xs)')
+      expect_compiled('def f(*xs); g(*xs, &make_block(xs)); end').to include('$to_a(xs)')
+      expect_compiled('def f(*xs); xs = other if flag; g(*xs); end').to include('$to_a(xs)')
+      expect_compiled('def f(*xs); xs, y = other; g(*xs); end').to include('$to_a(xs)')
+    end
+
+    it 'reads a known array directly for destructuring but copies an escaping splat' do
+      js = compiled('def f(*items); a, b = items; c, d = *items; [*items]; end')
+      expect(js).not_to include('$to_ary', '$splat')
+      expect(js).to include('return $to_a(items)')
+    end
+
     it 'keeps numeric facts across loop iterations and agreeing branches' do
       js = compiled(<<~RUBY)
         def count(flag)

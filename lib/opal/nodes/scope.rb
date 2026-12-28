@@ -68,7 +68,7 @@ module Opal
       def local_type(node)
         return unless (def? || top?) && !compiler.eval? && !compiler.irb?
 
-        @local_types ||= LocalTypes.new(sexp.children.last)
+        @local_types ||= LocalTypes.new(sexp.children.last, def? ? inline_args : nil)
         @local_types[node]
       end
 

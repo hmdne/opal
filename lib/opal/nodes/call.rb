@@ -133,9 +133,25 @@ module Opal
         push '$send('
         compile_receiver
         compile_method_name
-        compile_arguments
+        if (array = forwarded_array)
+          push ', ', expr(array)
+        else
+          compile_arguments
+        end
         compile_block_pass
         push ')'
+      end
+
+      # send2 consumes the argument list with apply. Keep a snapshot when
+      # later arguments or a block pass could mutate it before the call.
+      def forwarded_array
+        return if iter || @with_writer_temp || arglist.children.size != 1
+
+        splat = arglist.children.first
+        return unless splat.type == :splat
+
+        value = splat.children.first
+        value if value && known_array?(value)
       end
 
       # Compiles method call using `Opal.refined_send`

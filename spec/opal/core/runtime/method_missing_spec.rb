@@ -32,6 +32,18 @@ describe "method_missing" do
     @obj.bar(1, 2, 3).should == [:bar, [1, 2, 3]]
   end
 
+  it "accepts an omitted argument list in Opal.send without a stub" do
+    `Opal.send(#{@obj}, 'missing_without_arguments')`.should == [:missing_without_arguments, []]
+  end
+
+  it "prepends the missing name without changing the caller's arguments" do
+    args = [nil, false, [1], 2].freeze
+    (0..args.size).each do |count|
+      values = args.first(count).freeze
+      `Opal.send(#{@obj}, 'missing_with_arguments', values)`.should == [:missing_with_arguments, values]
+    end
+  end
+
   it "calls method missing for operators" do
     obj = Object.new
     obj.should_receive(:method_missing).with(:+, 123).and_return(42)

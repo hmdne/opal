@@ -63,13 +63,21 @@ module ::Opal
     %x{
       if (body == null && method != null && recv.$method_missing) {
         body = recv.$method_missing;
-        args = $prepend_ary(method, args);
+        args = args == null ? [method] : $prepend_ary(method, args);
       }
 
       $apply_blockopts(block, blockopts);
 
       if (typeof block === 'function') body.$$p = block;
-      return body.apply(recv, args);
+
+      // Keep short argument lists visible to the JIT at the call site.
+      switch (args == null ? 0 : args.length) {
+        case 0: return body.call(recv);
+        case 1: return body.call(recv, args[0]);
+        case 2: return body.call(recv, args[0], args[1]);
+        case 3: return body.call(recv, args[0], args[1], args[2]);
+        default: return body.apply(recv, args);
+      }
     }
   end
 

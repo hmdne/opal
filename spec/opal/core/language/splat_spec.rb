@@ -19,6 +19,33 @@ describe 'A leading array splat' do
   end
 end
 
+describe 'A splat in multiple assignment' do
+  it 'coerces once, keeps false and nil, and gives the rest its own array' do
+    calls = 0
+    value = Object.new
+    value.define_singleton_method(:to_a) { calls += 1; [false, 2, nil, nil].freeze }
+
+    a, *middle, b, c = *value
+    middle << 3
+    [a, middle, b, c, calls].should == [false, [2, 3], nil, nil, 1]
+  end
+
+  it 'takes a snapshot before a writer mutates the source' do
+    items = [1, 2]
+    writer = Object.new
+    writer.define_singleton_method(:first=) { |_| items.clear }
+    writer.first, second = *items
+    second.should == 2
+  end
+
+  it 'returns a fresh array when the assignment is an expression' do
+    items = [1, 2].freeze
+    result = (a, b = *items)
+    result << 3
+    result.should == [a, b, 3]
+  end
+end
+
 describe 'A splat after other elements' do
   it 'copies the elements before evaluating the next argument' do
     source = [1, 2]

@@ -27,6 +27,25 @@ RSpec.describe Opal::Compiler do
     end
   end
 
+  describe 'multiple assignment' do
+    it 'unpacks a single splat directly into locals in statement position' do
+      js = compiled('a, *middle, b = *items; a')
+      expect(js).to include('$splat(self.$items())', '$a[0] ?? nil', '$slice(')
+      expect(js).not_to include('$to_a(')
+    end
+
+    it 'keeps the snapshot for assignment results and effectful targets' do
+      expect_compiled('a, b = *items').to include('$to_a(self.$items())')
+      expect_compiled('x.a, b = *items; b').to include('$to_a(self.$items())')
+      expect_compiled('(x, y), z = *items; z').to include('$to_a(self.$items())')
+    end
+
+    it 'only saves a separate to_ary input when the original value is needed' do
+      expect_compiled('a, b = items; b').to include('$to_ary(self.$items())')
+      expect_compiled('a, b = items').to include('$b = self.$items(), $a = $to_ary($b)')
+    end
+  end
+
   describe 'array splats' do
     it 'uses the copy from a leading splat directly' do
       expect_compiled('[*items]').to include('return $to_a(self.$items())')

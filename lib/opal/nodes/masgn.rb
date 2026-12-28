@@ -13,10 +13,12 @@ module Opal
       def compile
         with_temp do |array|
           if rhs.type == :array
-            push "#{array} = ", expr(rhs)
-            rhs_len = rhs.children.any? { |c| c.type == :splat } ? nil : rhs.children.size
-            compile_masgn(lhs.children, array, rhs_len)
-            push ", #{array}" # a mass assignment evaluates to the RHS
+            compile_array(array)
+            push ", #{array}" unless stmt?
+          elsif stmt?
+            helper :to_ary
+            push "#{array} = $to_ary(", expr(rhs), ')'
+            compile_masgn(lhs.children, array)
           else
             helper :to_ary
             with_temp do |retval|
@@ -26,6 +28,28 @@ module Opal
               push ", #{retval}"
             end
           end
+        end
+      end
+
+      # For a, b = *items, the array need not escape or be copied. Setters
+      # and nested coercions can change it between reads, so keep a snapshot
+      # for those and whenever the assignment itself provides a value.
+      def compile_array(array)
+        items = rhs.children
+        if stmt? && items.size == 1 && items.first.type == :splat && local_targets?
+          helper :splat
+          push "#{array} = $splat(", recv(items.first.children.first), ')'
+        else
+          push "#{array} = ", expr(rhs)
+        end
+        len = items.size unless items.any? { |item| item.type == :splat }
+        compile_masgn(lhs.children, array, len)
+      end
+
+      def local_targets?
+        lhs.children.all? do |item|
+          item.type == :lvasgn ||
+            (item.type == :splat && item.children.all? { |target| target.type == :lvasgn })
         end
       end
 
@@ -76,7 +100,7 @@ module Opal
       def compile_assignment(child, array, idx, len = nil)
         assign =
           if !len || idx >= len
-            s(:js_tmp, "(#{array}[#{idx}] == null ? nil : #{array}[#{idx}])")
+            s(:js_tmp, "(#{array}[#{idx}] ?? nil)")
           else
             s(:js_tmp, "#{array}[#{idx}]")
           end

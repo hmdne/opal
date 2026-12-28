@@ -49,7 +49,12 @@ module ::Opal
     }
   end
 
-  # A leading splat supplies the new array for [*value] and a, b = *value.
+  # Read-only view for local destructuring with a single splat.
+  def self.splat(value)
+    `splatArray(value) || [value]`
+  end
+
+  # A leading splat supplies the new array for [*value] and (a, b = *value).
   # Even a custom to_a may return a shared or frozen array.
   def self.to_a(value)
     %x{

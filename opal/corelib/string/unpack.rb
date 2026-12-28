@@ -313,7 +313,26 @@ class ::String
       }
     }
 
+    // Ruby offsets count UTF-8 bytes; codePointAt indexes UTF-16 code units.
+    function utf8Offset(str, offset) {
+      let i = 0;
+      while (offset > 0) {
+        if (i === str.length) {
+          #{::Kernel.raise ::ArgumentError, 'offset outside of string'}
+        }
+        const cp = str.codePointAt(i);
+        offset -= cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+        i += cp > 0xffff ? 2 : 1;
+      }
+      if (offset < 0) {
+        #{::Kernel.raise ::ArgumentError, 'malformed UTF-8 character'}
+      }
+      return i;
+    }
+
     function readUnicodeCharChunk(bytes) {
+      if (bytes.length === 0) return { chunk: [], rest: bytes };
+
       var currentByteIndex = 0;
       var bytesLength = bytes.length;
       function readByte() {
@@ -374,14 +393,7 @@ class ::String
         result = (result << 6) | (c & 0x3f);
       }
 
-      if (result <= 0xffff) {
-        return { chunk: [result], rest: bytes.slice(currentByteIndex) };
-      } else {
-        result -= 0x10000;
-        var high = ((result >> 10) & 0x3ff) + 0xd800,
-            low = (result & 0x3ff) + 0xdc00;
-        return { chunk: [high, low], rest: bytes.slice(currentByteIndex) };
-      }
+      return { chunk: [result], rest: bytes.slice(currentByteIndex) };
     }
 
     function readUuencodingChunk(buffer) {
@@ -716,6 +728,7 @@ class ::String
   }
 
   def unpack(format, offset: 0)
+    offset = ::Opal.coerce_to!(offset, ::Integer, :to_int) unless `Number.isInteger(offset)`
     ::Kernel.raise ::ArgumentError, "offset can't be negative" if offset < 0
     format = ::Opal.coerce_to!(format, ::String, :to_str)
                    .gsub(/#.*/, '')
@@ -723,24 +736,23 @@ class ::String
                    .delete("\000")
 
     %x{
-      var output = [];
-
-      // A very optimized handler for U*.
+      // Read the primitive string directly, including for boxed strings.
       if (format == "U*" &&
           self.internal_encoding.name === "UTF-8" &&
           typeof self.codePointAt === "function") {
-
-        var cp, j = 0;
-
-        output = new Array(self.length);
-        for (var i = offset; i < self.length; i++) {
-          cp = output[j++] = self.codePointAt(i);
+        const str = self.valueOf();
+        let i = offset === 0 ? 0 : utf8Offset(str, offset), j = 0;
+        const points = new Array(str.length - i);
+        for (; i < str.length; i++) {
+          const cp = str.codePointAt(i);
+          points[j++] = cp;
           if (cp > 0xffff) i++;
         }
-        return output.slice(0, j);
+        if (j !== points.length) points.length = j;
+        return points;
       }
 
-      var buffer = self.$bytes();
+      var output = [], buffer = self.$bytes();
 
       #{::Kernel.raise ::ArgumentError, 'offset outside of string' if offset > `buffer`.length}
 

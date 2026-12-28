@@ -293,9 +293,10 @@ class ::Array < `Array`
   end
 
   %x{
-    function arrayEqual(array, other, ancestors) {
+    function arrayEqual(array, other, strict, ancestors) {
       if (array === other) return true;
       if (!other.$$is_array) {
+        if (strict) return false;
         // BasicObject need not implement respond_to?.
         const responds = other['$respond_to?'];
         if (!responds || responds.$$stub) {
@@ -319,10 +320,10 @@ class ::Array < `Array`
       for (let i = 0; i < length; i++) {
         const a = array[i], b = other[i];
         if (Object.is(a, b)) continue;
-        if (a.$$is_array && a['$=='].$$pristine) {
+        if (Array.isArray(a) && (strict ? a['$eql?'] : a['$==']).$$pristine) {
           if (!path) path = { left: array, right: other, parent: ancestors };
-          if (!arrayEqual(a, b, path)) return false;
-        } else if (!$truthy(#{`a` == `b`})) {
+          if (!arrayEqual(a, b, strict, path)) return false;
+        } else if (!$truthy(strict ? #{`a`.eql?(`b`)} : #{`a` == `b`})) {
           return false;
         }
       }
@@ -331,7 +332,7 @@ class ::Array < `Array`
   }
 
   def ==(other)
-    `arrayEqual(self, other)`
+    `arrayEqual(self, other, false)`
   end
 
   %x{
@@ -1026,48 +1027,7 @@ class ::Array < `Array`
   end
 
   def eql?(other)
-    %x{
-      var recursed = {};
-
-      function _eql(array, other) {
-        var i, length, a, b;
-
-        if (!other.$$is_array) {
-          return false;
-        }
-
-        other = #{other.to_a};
-
-        if (array.length !== other.length) {
-          return false;
-        }
-
-        recursed[#{`array`.object_id}] = true;
-
-        for (i = 0, length = array.length; i < length; i++) {
-          a = array[i];
-          b = other[i];
-          if (a.$$is_array) {
-            if (b.$$is_array && b.length !== a.length) {
-              return false;
-            }
-            if (!recursed.hasOwnProperty(#{`a`.object_id})) {
-              if (!_eql(a, b)) {
-                return false;
-              }
-            }
-          } else {
-            if (!#{`a`.eql?(`b`)}) {
-              return false;
-            }
-          }
-        }
-
-        return true;
-      }
-
-      return _eql(self, other);
-    }
+    `arrayEqual(self, other, true)`
   end
 
   def fetch(index, defaults = undefined, &block)
@@ -2592,5 +2552,5 @@ class ::Array < `Array`
   }
 
   ::Opal.pristine singleton_class, :allocate
-  ::Opal.pristine self, :copy_instance_variables, :initialize_dup, :==
+  ::Opal.pristine self, :copy_instance_variables, :initialize_dup, :==, :eql?
 end

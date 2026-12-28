@@ -17,8 +17,8 @@ module ::Kernel
 
   def <=>(other)
     %x{
-      // set guard for infinite recursion
-      self.$$comparable = true;
+      // Only objects can carry the recursion guard used by Comparable#==.
+      if (typeof self === 'object' || typeof self === 'function') self.$$comparable = true;
 
       var x = #{self == other};
 
@@ -148,15 +148,20 @@ module ::Kernel
     %x{
       var i, name, names, length;
 
-      if (other.hasOwnProperty('$$meta') && other.$$meta !== null) {
-        var other_singleton_class = Opal.get_singleton_class(other);
+      var other_singleton_class = other.$$meta;
+      if (other_singleton_class && other_singleton_class.$$singleton_of === other) {
         var self_singleton_class = Opal.get_singleton_class(self);
         names = Object.getOwnPropertyNames(other_singleton_class.$$prototype);
 
         for (i = 0, length = names.length; i < length; i++) {
           name = names[i];
           if (Opal.is_method(name)) {
-            self_singleton_class.$$prototype[name] = other_singleton_class.$$prototype[name];
+            var body = other_singleton_class.$$prototype[name];
+            self_singleton_class.$$prototype[name] = body;
+            // Copied methods still dispatch super relative to their original
+            // owner. Keep only the owners of methods we actually copy.
+            var owner = body.$$owner, origins = self_singleton_class.$$cloned_from;
+            if (owner && owner.$$is_singleton && origins.indexOf(owner) === -1) origins.push(owner);
           }
         }
 

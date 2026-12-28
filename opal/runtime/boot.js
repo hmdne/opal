@@ -607,7 +607,6 @@
   nil.$$id = nil_id;
   nil.call = nil.apply = function() { Opal.raise(Opal.LocalJumpError, 'no block given'); };
   nil.$$frozen = true;
-  nil.$$comparable = false;
   Object.seal(nil);
 
   // If enable-file-source-embed compiler option is enabled, each module loaded will add its

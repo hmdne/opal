@@ -289,13 +289,7 @@ module ::Opal
   `var $ancestors = Opal.ancestors`
 
   def self.get_ancestors(obj)
-    %x{
-      if (obj.hasOwnProperty('$$meta') && obj.$$meta !== null) {
-        return $ancestors(obj.$$meta);
-      } else {
-        return $ancestors(obj.$$class);
-      }
-    }
+    `$ancestors(obj.$$meta || obj.$$class)`
   end
 end
 

@@ -179,23 +179,19 @@ module ::Opal
 
   # Return the singleton class for the passed object.
   #
-  # If the given object alredy has a singleton class, then it will be stored on
-  # the object as the `$$meta` property. If this exists, then it is simply
-  # returned back.
-  #
-  # Otherwise, a new singleton object for the class or object is created, set on
-  # the object at `$$meta` for future use, and then returned.
+  # The inherited `$$meta` accessor looks up the singleton class by receiver.
+  # Create it on first use, even if the receiver is already frozen.
   #
   # @param object [Object] the ruby object
   # @return [Class] the singleton class for object
   def self.get_singleton_class(object)
     %x{
-      if (object.$$is_number) {
+      // Primitive strings (including symbols) cannot carry singleton state.
+      if (object.$$is_number || typeof object === 'string') {
         $raise(Opal.TypeError, "can't define singleton");
       }
-      if (object.$$meta) {
-        return object.$$meta;
-      }
+      var meta = object.$$meta;
+      if (meta) return meta;
 
       if (object.hasOwnProperty('$$is_class')) {
         return Opal.build_class_singleton_class(object);
@@ -247,16 +243,10 @@ module ::Opal
   # Helper to set $$meta on klass, module or instance
   def self.set_meta(obj, meta)
     %x{
-      if (obj.hasOwnProperty('$$meta')) {
-        obj.$$meta = meta;
-      } else {
-        $prop(obj, '$$meta', meta);
-      }
+      obj.$$meta = meta;
       if (obj.$$frozen) {
-        // If a object is frozen (sealed), freeze $$meta too.
-        // No need to inject $$meta.$$prototype in the prototype chain,
-        // as $$meta cannot be modified anyway.
-        obj.$$meta.$freeze();
+        // A frozen singleton class cannot add methods to the prototype chain.
+        meta.$freeze();
       } else {
         $set_proto(obj, meta.$$prototype);
       }
@@ -288,8 +278,8 @@ module ::Opal
       $prop(meta, '$$is_singleton', true);
       $prop(meta, '$$singleton_of', klass);
       Opal.set_meta(klass, meta);
-      // Restoring ClassName.class
-      $prop(klass, '$$class', $Class);
+      // Only a changed prototype needs its original class restored.
+      if (!klass.$$frozen) $prop(klass, '$$class', $Class);
 
       return meta;
     }
@@ -306,8 +296,7 @@ module ::Opal
       $prop(meta, '$$is_singleton', true);
       $prop(meta, '$$singleton_of', mod);
       Opal.set_meta(mod, meta);
-      // Restoring ModuleName.class
-      $prop(mod, '$$class', $Module);
+      if (!mod.$$frozen) $prop(mod, '$$class', $Module);
 
       return meta;
     }
@@ -385,15 +374,14 @@ module ::Opal
 
   def self.is_a(object, klass)
     %x{
-      if (klass != null && object.$$meta === klass || object.$$class === klass) {
-        return true;
-      }
+      var real_class = object.$$class;
+      if (real_class === klass) return true;
 
       if (object.$$is_number && klass.$$is_number_class) {
         return (klass.$$is_integer_class) ? (object % 1) === 0 : true;
       }
 
-      var ancestors = $ancestors(object.$$is_class ? Opal.get_singleton_class(object) : (object.$$meta || object.$$class));
+      var ancestors = $ancestors(object.$$is_class ? Opal.get_singleton_class(object) : (object.$$meta || real_class));
 
       return ancestors.indexOf(klass) !== -1;
     }

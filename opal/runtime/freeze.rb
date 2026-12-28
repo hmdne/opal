@@ -8,17 +8,18 @@ module ::Opal
   # -------------------
 
   %x{
-    // Object.freeze leaves accessor setters intact. Share the accessors across
-    // instances so V8 can reuse the same shape. Only writes need a map entry.
-    function frozen_slot() {
+    // Keep rarely used state off the receiver. Inherited setters still work
+    // after Object.freeze and only writes need a map entry.
+    function metadata_slot() {
       var values = new WeakMap();
       return {
-        get: function() { return values.get(this) ?? null; },
+        get: function() { return values.get(this); },
         set: function(value) { values.set(this, value); }
       };
     }
 
-    var frozen_meta = frozen_slot(), frozen_comparable = frozen_slot();
+    Object.defineProperty(Opal.BasicObject.$$prototype, '$$meta', metadata_slot());
+    Object.defineProperty(Opal.BasicObject.$$prototype, '$$comparable', metadata_slot());
 
     // Class#allocate sets $$id first. Other runtime fields, symbols and
     // non-enumerable properties may need to stay writable after #freeze.
@@ -37,9 +38,9 @@ module ::Opal
     %x{
       var keys = Object.keys(obj);
       if (only_ivars(obj, keys)) {
+        var meta = obj.$$meta;
+        if (meta) meta.$freeze();
         Object.defineProperty(obj, '$$frozen', { value: true });
-        Object.defineProperty(obj, '$$meta', frozen_meta);
-        Object.defineProperty(obj, '$$comparable', frozen_comparable);
         return Object.freeze(obj);
       }
 
@@ -56,17 +57,8 @@ module ::Opal
       // set $$id
       if (!obj.hasOwnProperty('$$id')) { $prop(obj, '$$id', $uid()); }
 
-      if (obj.hasOwnProperty('$$meta')) {
-        // freeze $$meta if it has already been set
-        obj.$$meta.$freeze();
-      } else {
-        // ensure $$meta can be set lazily, $$meta is frozen when set in runtime.js
-        $prop(obj, '$$meta', null);
-      }
-
-      // $$comparable is used internally and set multiple times
-      // defining it before sealing ensures it can be modified later on
-      if (!obj.hasOwnProperty('$$comparable')) { $prop(obj, '$$comparable', null); }
+      var meta = obj.$$meta;
+      if (meta && meta.$$singleton_of === obj) meta.$freeze();
 
       // seal the Object
       Object.seal(obj);

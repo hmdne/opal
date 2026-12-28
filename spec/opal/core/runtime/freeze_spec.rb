@@ -65,6 +65,76 @@ describe 'Frozen instance variables' do
     `Reflect.set(#{record}, "value", 2)`.should == false
   end
 
+  it 'keeps comparison and lazy singleton state out of the receiver properties' do
+    [FreezeRecord.new, []].each do |record|
+      record <=> record
+      record.freeze
+      record.singleton_class.frozen?.should == true
+      `#{record}.hasOwnProperty('$$meta')`.should == false
+      `#{record}.hasOwnProperty('$$comparable')`.should == false
+    end
+  end
+
+  it 'finds and clones a singleton class first requested after freezing' do
+    record = FreezeRecord.new.freeze
+    singleton = record.singleton_class
+    record.is_a?(singleton).should == true
+    `Opal.get_ancestors(#{record})`.first.should equal(singleton)
+
+    copy = record.clone(freeze: false)
+    `#{copy}.$$meta != null`.should == true
+    copy.singleton_class.should_not equal(singleton)
+    copy.singleton_class.frozen?.should == false
+    copy.is_a?(singleton).should == false
+  end
+
+  it 'retains singleton methods when cloning a frozen receiver' do
+    record = FreezeRecord.new
+    def record.value
+      super + 1
+    end
+    record.freeze
+    record.value.should == 2
+    copy = record.clone
+    copy.value.should == 2
+    copy.clone.value.should == 2
+    record.dup.value.should == 1
+  end
+
+  it 'can create singleton classes for frozen modules and classes' do
+    [Module.new, Class.new].each do |mod|
+      klass = mod.class
+      mod.freeze
+      singleton = mod.singleton_class
+      singleton.frozen?.should == true
+      mod.singleton_class.should equal(singleton)
+      mod.class.should equal(klass)
+    end
+  end
+
+  it 'compares immediate values without adding properties' do
+    [true, false, nil].each do |value|
+      (value <=> value).should == 0
+      (value <=> Object.new).should == nil
+      value.singleton_class.should equal(value.class)
+    end
+  end
+
+  it 'clears the recursion guard after comparing frozen receivers' do
+    klass = Class.new do
+      include Comparable
+
+      def <=>(other)
+        super
+      end
+    end
+    first = klass.new.freeze
+    second = klass.new.freeze
+    2.times { (first == second).should == false }
+    `#{first}.$$comparable`.should == false
+    `#{second}.$$comparable == null`.should == true
+  end
+
   it 'leaves hidden, symbol and internal JavaScript fields writable' do
     [['cache', false], [`Symbol('cache')`, true], ['$$cache', true]].each do |field, enumerable|
       record = FreezeRecord.new

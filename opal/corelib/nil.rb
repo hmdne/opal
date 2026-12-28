@@ -2,7 +2,7 @@
 # use_strict: true
 
 class ::NilClass
-  `self.$$prototype.$$meta = #{self}`
+  `Opal.prop(self.$$prototype, '$$meta', self)`
 
   class << self
     def allocate

@@ -255,8 +255,11 @@ class ::Array < `Array`
   end
 
   def <<(object)
-    `$deny_frozen_access(self)`
-    `self.push(object)`
+    %x{
+      $deny_frozen_access(self);
+      if (self.length < 0xffffffff) self[self.length] = object;
+      else self.push(object); // Preserve the native RangeError at maximum length.
+    }
 
     self
   end

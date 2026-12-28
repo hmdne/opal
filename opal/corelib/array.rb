@@ -1301,48 +1301,33 @@ class ::Array < `Array`
     `$freeze(self)`
   end
 
-  `var $hash_ids`
+  `var $hash_path = []`
 
   def hash
     %x{
-      var top = ($hash_ids === undefined),
-          result = $opal32_init(),
-          hash_id = self.$object_id(),
-          item, i, key, values;
+      var result = $opal32_init(), i, ancestor;
 
       result = $opal32_add(result, 0xA);
       result = $opal32_add(result, self.length);
 
-      if (top) {
-        $hash_ids = new Map();
-      }
-      // return early for recursive structures
-      else if ($hash_ids.has(hash_id)) {
-        return $opal32_add(result, 0x01010101);
-      }
-
-      try {
-        if (!top) {
-          values = $hash_ids.values();
-          for (item of values) {
-            if (#{eql?(`item`)}) {
-              return $opal32_add(result, 0x01010101);
-            }
-          }
+      // Only ancestors can form a cycle. Equal recursive arrays such as
+      // a = []; a << a and [a] must also produce the same hash.
+      for (i = 0; i < $hash_path.length; i++) {
+        ancestor = $hash_path[i];
+        if (ancestor === self || (ancestor.length === self.length && #{eql?(`ancestor`)})) {
+          return $opal32_add(result, 0x01010101);
         }
+      }
 
-        $hash_ids.set(hash_id, self);
-
+      $hash_path.push(self);
+      try {
         for (i = 0; i < self.length; i++) {
-          item = self[i];
-          result = $opal32_add(result, item.$hash());
+          result = $opal32_add(result, self[i].$hash());
         }
 
         return result;
       } finally {
-        if (top) {
-          $hash_ids = undefined;
-        }
+        $hash_path.pop();
       }
     }
   end

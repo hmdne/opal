@@ -146,11 +146,11 @@ module Opal
         vars.push(*@locals.map { |l| [f.("#{l} = nil"), f.(', ')] })
 
         iv = ivars.map do |ivar|
-          "if (self#{ivar} == null) self#{ivar} = nil;\n"
+          "self#{ivar} ??= nil;\n"
         end
 
         gv = gvars.map do |gvar|
-          "if ($gvars#{gvar} == null) $gvars#{gvar} = nil;\n"
+          "$gvars#{gvar} ??= nil;\n"
         end
 
         if class? && !@proto_ivars.empty?

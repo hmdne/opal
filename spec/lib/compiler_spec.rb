@@ -15,6 +15,19 @@ RSpec.describe Opal::Compiler do
     end
   end
 
+  describe 'default values' do
+    it 'initializes missing variables and block arguments with one reference' do
+      js = compiled('@rate; $total; proc { |item| item }')
+      expect(js).to include('self.rate ??= nil', '$gvars.total ??= nil', 'item ??= nil')
+    end
+
+    it 'keeps optional argument defaults lazy, including before a required argument' do
+      js = compiled('def price(rate = get_rate); end; def buy(qty = count, id, tax: fee); end')
+      expect(js).to include('rate ??= self.$get_rate()', 'qty ??= self.$count()',
+                            'id = $post_args.shift() ?? nil', 'tax ??= self.$fee()')
+    end
+  end
+
   describe 'large array literals' do
     it 'packs runs and small integer deltas only when shorter than decimal text' do
       expect_compiled((1..100).to_a.inspect).to include('Opal.unpack_ints(')

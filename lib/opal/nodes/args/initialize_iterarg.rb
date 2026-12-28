@@ -18,7 +18,7 @@ module Opal
         children :name
 
         def compile
-          push "if (#{name} == null) #{name} = nil"
+          push "#{name} ??= nil"
         end
       end
     end

@@ -15,9 +15,7 @@ module Opal
         def compile
           add_temp name
 
-          line "#{name} = $post_args.shift();"
-
-          push "if (#{name} == null) #{name} = nil"
+          push "#{name} = $post_args.shift() ?? nil"
         end
       end
     end

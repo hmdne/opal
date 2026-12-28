@@ -26,7 +26,7 @@ module Opal
 
           return if default_value.children[1] == :undefined
 
-          push "if (#{lvar_name} == null) #{lvar_name} = ", expr(default_value)
+          push "#{lvar_name} ??= ", expr(default_value)
         end
       end
     end

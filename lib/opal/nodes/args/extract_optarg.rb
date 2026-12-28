@@ -25,7 +25,7 @@ module Opal
         def compile
           return if default_value.children[1] == :undefined
 
-          push "if (#{name} == null) #{name} = ", expr(default_value)
+          push "#{name} ??= ", expr(default_value)
         end
       end
     end

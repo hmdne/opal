@@ -118,8 +118,8 @@ class ::Proc < `Function`
           for (i = 0, length = self.$$parameters.length; i < length; i++) {
             var parameter = self.$$parameters[i];
 
-            if (parameter[0] === 'req') {
-              // required arguments always have name
+            // Symbol procs retain their anonymous receiver in both views.
+            if (parameter[0] === 'req' && parameter.length > 1) {
               parameter = ['opt', parameter[1]];
             }
 
@@ -136,12 +136,20 @@ class ::Proc < `Function`
 
   def curry(arity = undefined)
     %x{
+      // Function.length omits the rest arguments of a native symbol proc.
+      // Use the Ruby bounds when the parameter list is available.
+      var min = self.length, max = self.length;
+      if (self.$$is_lambda && self.$$arity < 0 && self.$$parameters) {
+        min = -self.$$arity - 1;
+        if (self.$$parameters.some(param => param[0] === 'rest')) max = Infinity;
+      }
+
       if (arity === undefined) {
-        arity = self.length;
+        arity = min;
       }
       else {
         arity = #{::Opal.coerce_to!(arity, ::Integer, :to_int)};
-        if (self.$$is_lambda && arity !== self.length) {
+        if (self.$$is_lambda && (arity < min || arity > max)) {
           #{::Kernel.raise ::ArgumentError, "wrong number of arguments (#{`arity`} for #{`self.length`})"}
         }
       }
@@ -151,7 +159,7 @@ class ::Proc < `Function`
             length = args.length,
             result;
 
-        if (length > arity && self.$$is_lambda && !self.$$is_curried) {
+        if (length > max && self.$$is_lambda && !self.$$is_curried) {
           #{::Kernel.raise ::ArgumentError, "wrong number of arguments (#{`length`} for #{`arity`})"}
         }
 

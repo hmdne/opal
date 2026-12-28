@@ -639,7 +639,6 @@ module ::Kernel
       ::Kernel.raise ::ArgumentError, 'tried to create Proc object without a block'
     end
 
-    `block.$$is_lambda = false`
     block
   end
 

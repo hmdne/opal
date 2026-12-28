@@ -61,7 +61,9 @@ module ::Opal
     %x{
       var length = block.length;
 
-      if (typeof block.$$arity === 'number') {
+      // Lambda arity is not a request to destructure a yielded array.
+      // In particular, &:method takes one receiver even with arity -2.
+      if (typeof block.$$arity === 'number' && !block.$$is_lambda) {
         var from_arity = Math.abs(block.$$arity);
         if (from_arity > length) length = from_arity;
       }

@@ -1,4 +1,4 @@
-# helpers: coerce_to, respond_to, global_regexp, prop, opal32_init, opal32_add, transform_regexp, str
+# helpers: coerce_to, respond_to, global_regexp, prop, opal32_init, opal32_add, transform_regexp, str, slice
 # backtick_javascript: true
 
 # depends on:
@@ -2251,43 +2251,35 @@ class ::String < `String`
   end
 
   def to_proc
-    method_name = `self.valueOf()`
-    jsid = `Opal.jsid(method_name)`
+    %x{
+      var name = self.valueOf(), jsid = Opal.jsid(name);
 
-    proc = ::Kernel.proc do |*args, &block|
-      %x{
-        if (args.length === 0) {
+      function proc(recv) {
+        var block = proc.$$p;
+        proc.$$p = null;
+
+        if (arguments.length === 0) {
           #{::Kernel.raise ::ArgumentError, 'no receiver given'}
         }
 
-        var recv = args[0];
-
         if (recv == null) recv = nil;
-
         var body = recv[jsid];
 
-        if (!body) {
-          body = recv.$method_missing;
-          args[0] = #{method_name};
-        } else {
-          args = args.slice(1);
-        }
-
-        if (typeof block === 'function') {
-          body.$$p = block;
-        }
-
-        if (args.length === 0) {
+        // Most symbol blocks receive just the receiver. Only collect
+        // arguments when forwarding them to a method or method_missing.
+        if (body && arguments.length === 1) {
+          if (typeof block === 'function') body.$$p = block;
           return body.call(recv);
-        } else {
-          return body.apply(recv, args);
         }
+        return Opal.send2(recv, body, name, $slice(arguments, 1), block);
       }
-    end
 
-    `proc.$$source_location = nil`
-
-    proc
+      proc.$$is_lambda = true;
+      proc.$$arity = -2;
+      proc.$$parameters = [['req'], ['rest']];
+      proc.$$source_location = nil;
+      return proc;
+    }
   end
 
   # to_r - defined in corelib/rational/base
